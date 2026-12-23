@@ -78,6 +78,18 @@ docker compose exec app php artisan db:seed
 
 Si hay servicios, no agrega ninguno. Si un odontólogo no tiene horario, le carga el inicial. Después se cambian desde el panel, en Horarios y Servicios. Los topes de reserva están en `config/vidadent.php`.
 
+## Reservas
+
+Los pacientes reservan en `/reservar`, con cuenta o sin ella. Sin cuenta, el correo se comprueba con un código de 6 números. Las citas se ven y se cancelan en `/mis-citas`, o con el enlace que llega por correo.
+
+El teléfono, el WhatsApp y la dirección del consultorio se cargan en `.env`, en `CONSULTORIO_TELEFONO`, `CONSULTORIO_WHATSAPP` y `CONSULTORIO_DIRECCION`. El WhatsApp lleva el código de país. Lo que quede vacío no se muestra.
+
+Para llenar la agenda con pacientes y citas inventados, solo en local:
+
+```bash
+docker compose exec app php artisan vidadent:datos-demo
+```
+
 ## Eventos de seguridad
 
 El sistema anota ingresos, intentos fallidos y cambios de seguridad. Este comando borra los de más de 180 días.
