@@ -4,7 +4,7 @@ import PanelLayout from '@/layouts/PanelLayout';
 
 const nombre = import.meta.env.VITE_APP_NAME || 'Vidadent';
 
-const sinMarco = ['portada', 'error'];
+const sinMarco = ['portada', 'error', 'reservar', 'reserva-lista', 'cita'];
 const conPanel = [
     'mis-citas',
     'agenda',

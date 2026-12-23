@@ -1,6 +1,17 @@
 @import 'tailwindcss';
 
+@font-face {
+    font-family: 'Vidadent';
+    font-weight: 900;
+    font-display: swap;
+    src: url('../fonts/hanken-grotesk-vidadent.woff2') format('woff2');
+}
+
 @theme {
+    --font-titular:
+        'Hanken Grotesk', 'Instrument Sans', ui-sans-serif, system-ui,
+        sans-serif;
+    --font-marca: 'Vidadent', 'Hanken Grotesk', ui-sans-serif, sans-serif;
     --font-sans: 'Instrument Sans', ui-sans-serif, system-ui, sans-serif;
 
     --color-*: initial;
@@ -10,6 +21,8 @@
     --color-fondo: #eef2f3;
     --color-tinta: #0e2a33;
     --color-tinta-suave: #46606a;
+    --color-tinta-media: #1d404c;
+    --color-niebla: #b4c8cf;
     --color-linea: #c9d4d8;
     --color-borde: #6f858d;
     --color-accion: #2b4bf2;
@@ -17,11 +30,27 @@
     --color-error: #b3261e;
     --color-error-fondo: #fbeceb;
 
+    --color-libre: #bfe6cc;
+    --color-libre-tinta: #0d4527;
+    --color-pocas: #ffd9a3;
+    --color-pocas-tinta: #5e3500;
+    --color-lleno: #f6b9b3;
+    --color-lleno-tinta: #6e1711;
+    --color-cerrado: #dfe5e7;
+    --color-cerrado-tinta: #51656d;
+
     --radius-control: 0.5rem;
     --ease-salida: cubic-bezier(0.23, 1, 0.32, 1);
+    --ease-vaiven: cubic-bezier(0.77, 0, 0.175, 1);
 }
 
 @layer base {
+    html {
+        overflow-x: clip;
+        -webkit-tap-highlight-color: transparent;
+        -webkit-text-size-adjust: 100%;
+    }
+
     :root {
         color-scheme: light;
         accent-color: var(--color-accion);
@@ -57,5 +86,263 @@
 
     button:not(:disabled) {
         cursor: pointer;
+    }
+
+    button,
+    a {
+        touch-action: manipulation;
+    }
+
+    button {
+        user-select: none;
+        -webkit-user-select: none;
+    }
+}
+
+@layer components {
+    .palabra {
+        font-family: var(--font-marca);
+        font-weight: 900;
+        line-height: 0.7;
+        letter-spacing: 0;
+        text-transform: uppercase;
+        white-space: nowrap;
+    }
+
+    .portada {
+        height: 180svh;
+    }
+
+    .escenario {
+        container-type: size;
+        position: sticky;
+        top: 0;
+        height: 100svh;
+        overflow: clip;
+    }
+
+    .escena {
+        --ancho-palabra: 4.76;
+        --letra: calc(98cqw / var(--ancho-palabra));
+        --centro: 35cqh;
+        --alto-muela: min(50cqh, 112cqw, 72cqh - 11rem);
+
+        position: absolute;
+        inset: 0;
+    }
+
+    .arranque {
+        position: absolute;
+        inset: 0 0 auto;
+        z-index: 1;
+        pointer-events: none;
+    }
+
+    .arranque:not(.relevo) ~ * .entra-muela {
+        visibility: hidden;
+    }
+
+    .escena-fondo {
+        position: absolute;
+        inset: 0 0 -9%;
+    }
+
+    .escena-borde {
+        position: absolute;
+        inset: 82% 0 0;
+        background: linear-gradient(transparent, var(--color-fondo));
+    }
+
+    .escena-palabra {
+        position: absolute;
+        inset-inline: 0;
+        top: calc(var(--centro) - var(--letra) * 0.35);
+        display: flex;
+        justify-content: center;
+        font-size: var(--letra);
+    }
+
+    .escena-objeto {
+        position: absolute;
+        left: calc(50% - var(--alto-muela) * 0.34375);
+        top: calc(
+            var(--centro) - var(--letra) * 0.07 - var(--alto-muela) * 0.044
+        );
+        width: calc(var(--alto-muela) * 0.6875);
+        height: var(--alto-muela);
+        pointer-events: none;
+    }
+
+    .escena-sombra {
+        position: absolute;
+        left: -31.8%;
+        top: 68.75%;
+        width: 163.6%;
+        max-width: none;
+    }
+
+    .escena-frase {
+        position: absolute;
+        inset: auto 0 max(1.5rem, env(safe-area-inset-bottom));
+        padding-inline: 1.25rem;
+    }
+
+    @media (min-width: 48rem) {
+        .portada {
+            height: 220svh;
+        }
+
+        .escena {
+            --centro: 41cqh;
+            --alto-muela: min(41cqh, 44cqw);
+        }
+
+        .escena-frase {
+            inset: 0 auto 0 5cqw;
+            width: 47cqw;
+            padding: 0;
+            display: grid;
+            align-content: center;
+        }
+    }
+
+    @media (prefers-reduced-motion: no-preference) {
+        .escena-frase {
+            visibility: hidden;
+        }
+    }
+
+    .muela-lista .muela-foto {
+        visibility: hidden;
+    }
+
+    .entra-muela {
+        animation: posar 850ms var(--ease-salida) both;
+    }
+
+    .entra-sombra {
+        animation: apoyar 850ms var(--ease-salida) both;
+    }
+
+    .entra-apoyo {
+        animation: aparecer 400ms 350ms ease-out both;
+    }
+
+    .paso-entra {
+        transition:
+            opacity 260ms var(--ease-salida),
+            transform 260ms var(--ease-salida);
+
+        @starting-style {
+            opacity: 0;
+            transform: translateX(var(--desde, 0));
+        }
+    }
+
+    .dato-entra {
+        transition:
+            opacity 220ms var(--ease-salida),
+            transform 220ms var(--ease-salida);
+
+        @starting-style {
+            opacity: 0;
+            transform: translateY(0.75rem);
+        }
+    }
+
+    .cierre {
+        animation: cubrir 520ms var(--ease-vaiven) both;
+    }
+
+    .cierre-dato {
+        animation: subir 420ms var(--ease-salida) both;
+    }
+
+    @keyframes posar {
+        from {
+            opacity: 0;
+            transform: translateY(-9%);
+        }
+
+        30% {
+            opacity: 1;
+        }
+    }
+
+    @keyframes apoyar {
+        from {
+            opacity: 0;
+            transform: scale(1.25);
+        }
+    }
+
+    @keyframes aparecer {
+        from {
+            opacity: 0;
+        }
+    }
+
+    @keyframes cubrir {
+        from {
+            clip-path: inset(100% 0 0 0);
+        }
+
+        to {
+            clip-path: inset(0);
+        }
+    }
+
+    @keyframes subir {
+        from {
+            opacity: 0;
+            transform: translateY(1rem);
+        }
+    }
+
+    @media (min-width: 64rem) {
+        @keyframes cubrir {
+            from {
+                clip-path: inset(0 0 0 66%);
+            }
+
+            to {
+                clip-path: inset(0);
+            }
+        }
+    }
+
+    @media (prefers-reduced-motion: reduce) {
+        .portada,
+        .escenario {
+            position: relative;
+            height: auto;
+            container-type: inline-size;
+        }
+
+        .escena {
+            position: relative;
+            height: 100svh;
+            container-type: size;
+        }
+
+        .escena-frase {
+            position: static;
+            width: auto;
+            padding: 3rem 1.25rem;
+        }
+
+        .entra-muela,
+        .entra-sombra,
+        .entra-apoyo,
+        .cierre,
+        .cierre-dato {
+            animation: aparecer 200ms ease-out both;
+        }
+
+        .paso-entra,
+        .dato-entra {
+            transition: opacity 150ms ease-out;
+            transform: none;
+        }
     }
 }

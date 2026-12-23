@@ -16,7 +16,7 @@ export default function Avisos() {
             {aviso && (
                 <p
                     role="status"
-                    className="mb-6 rounded-control border border-borde bg-blanco px-4 py-3 font-medium"
+                    className="mb-6 rounded-control border border-borde bg-blanco px-4 py-3 font-medium text-tinta"
                 >
                     {aviso}
                 </p>

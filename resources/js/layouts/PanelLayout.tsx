@@ -40,7 +40,7 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
         <div className="min-h-dvh">
             <header className="sobre-tinta bg-tinta text-blanco">
                 <div className="mx-auto flex max-w-5xl flex-wrap items-center justify-between gap-x-6 px-5 py-3 sm:px-8">
-                    <span className="text-xl font-semibold tracking-tight">
+                    <span className="font-marca text-xl font-black uppercase">
                         Vidadent
                     </span>
                     <nav
