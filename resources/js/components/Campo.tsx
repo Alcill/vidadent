@@ -2,7 +2,7 @@ import type { ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
 
 export const clasesEntrada =
-    'min-h-12 w-full rounded-control border border-borde bg-blanco px-3.5 text-base text-tinta aria-invalid:border-error read-only:bg-fondo read-only:text-tinta-suave';
+    'min-h-12 w-full rounded-control border border-borde bg-blanco px-3.5 text-base text-tinta aria-invalid:border-error';
 
 type Props = Omit<ComponentProps<'input'>, 'name' | 'id'> & {
     nombre: string;
@@ -67,7 +67,11 @@ export default function Campo({
                 name={nombre}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={describir(nombre, ayuda, error)}
-                className={cn(clasesEntrada, className)}
+                className={cn(
+                    clasesEntrada,
+                    'read-only:bg-fondo read-only:text-tinta-suave',
+                    className,
+                )}
                 {...props}
             />
             <Notas nombre={nombre} ayuda={ayuda} error={error} />

@@ -8,6 +8,8 @@ const sinMarco = ['portada', 'error'];
 const conPanel = [
     'mis-citas',
     'agenda',
+    'horarios',
+    'servicios',
     'sistema',
     'mi-cuenta',
     'doble-factor',

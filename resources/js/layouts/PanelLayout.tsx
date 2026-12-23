@@ -2,24 +2,36 @@ import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import Avisos from '@/components/Avisos';
 import { cn } from '@/lib/utils';
-import { agenda, logout, miCuenta, misCitas, sistema } from '@/routes';
+import {
+    agenda,
+    horarios,
+    logout,
+    miCuenta,
+    misCitas,
+    servicios,
+    sistema,
+} from '@/routes';
 import type { Usuario } from '@/types/global';
 
-const inicios: Record<Usuario['rol'], { texto: string; url: string }> = {
-    paciente: { texto: 'Mis citas', url: misCitas.url() },
-    odontologo: { texto: 'Agenda', url: agenda.url() },
-    administrador: { texto: 'Sistema', url: sistema.url() },
+const menus: Record<Usuario['rol'], { texto: string; url: string }[]> = {
+    paciente: [{ texto: 'Mis citas', url: misCitas.url() }],
+    odontologo: [
+        { texto: 'Agenda', url: agenda.url() },
+        { texto: 'Horarios', url: horarios.url() },
+        { texto: 'Servicios', url: servicios.url() },
+    ],
+    administrador: [{ texto: 'Sistema', url: sistema.url() }],
 };
 
 const clases =
-    'inline-flex min-h-11 items-center rounded-sm px-2 font-medium underline-offset-8 hover:underline sm:px-3';
+    'inline-flex min-h-11 items-center rounded-sm px-2 text-sm font-medium underline-offset-8 hover:underline min-[26rem]:text-base sm:px-3';
 
 export default function PanelLayout({ children }: { children: ReactNode }) {
     const { props, url } = usePage<{ soloDobleFactor?: boolean }>();
     const enlaces =
         props.usuario && !props.soloDobleFactor
             ? [
-                  inicios[props.usuario.rol],
+                  ...menus[props.usuario.rol],
                   { texto: 'Mi cuenta', url: miCuenta.url() },
               ]
             : [];
