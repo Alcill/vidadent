@@ -65,6 +65,12 @@ services:
             timeout: 3s
             retries: 12
 
+    correo:
+        image: axllent/mailpit:v1.35.1
+        restart: 'no'
+        ports:
+            - '127.0.0.1:${PUERTO_CORREO:-8025}:8025'
+
     node:
         build:
             context: .
@@ -86,6 +92,24 @@ services:
                 condition: service_healthy
             redis:
                 condition: service_healthy
+
+    recorridos:
+        profiles: ['recorridos']
+        build:
+            context: .
+            dockerfile: docker/php/Dockerfile
+            target: recorridos
+            args:
+                USUARIO_ID: ${USUARIO_ID:-1000}
+                GRUPO_ID: ${GRUPO_ID:-1000}
+        image: vidadent-recorridos:desarrollo
+        restart: 'no'
+        network_mode: service:node
+        volumes:
+            - .:/var/www/html
+        depends_on:
+            - node
+            - correo
 
 volumes:
     db_datos:

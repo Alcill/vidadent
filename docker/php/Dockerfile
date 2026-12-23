@@ -33,3 +33,13 @@ RUN ln -s ../lib/node_modules/npm/bin/npm-cli.js /usr/local/bin/npm \
 USER vidadent
 
 CMD ["npm", "run", "dev"]
+
+FROM node AS recorridos
+
+USER root
+ENV PLAYWRIGHT_BROWSERS_PATH=/opt/navegadores
+RUN npx --yes playwright@1.66.1 install --with-deps chromium-headless-shell \
+    && rm -rf /var/lib/apt/lists/* /root/.npm
+USER vidadent
+
+CMD ["npm", "run", "recorridos"]
