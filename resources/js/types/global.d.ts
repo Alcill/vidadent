@@ -1,18 +1,14 @@
-import type { Auth } from '@/types/auth';
-
-declare module 'react' {
-    interface InputHTMLAttributes<T> {
-        passwordrules?: string;
-    }
-}
+export type Usuario = {
+    nombre: string;
+    rol: 'paciente' | 'odontologo' | 'administrador';
+};
 
 declare module '@inertiajs/core' {
     export interface InertiaConfig {
         sharedPageProps: {
-            name: string;
-            auth: Auth;
-            sidebarOpen: boolean;
-            [key: string]: unknown;
+            usuario?: Usuario | null;
+            aviso?: string | null;
+            error?: string | null;
         };
     }
 }
