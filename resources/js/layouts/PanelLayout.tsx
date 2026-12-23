@@ -1,25 +1,14 @@
 import { Link, usePage } from '@inertiajs/react';
 import type { ReactNode } from 'react';
 import Avisos from '@/components/Avisos';
+import MarcoOdontologo from '@/layouts/MarcoOdontologo';
 import { cn } from '@/lib/utils';
-import {
-    agenda,
-    horarios,
-    logout,
-    miCuenta,
-    misCitas,
-    servicios,
-    sistema,
-} from '@/routes';
+import { logout, miCuenta, misCitas, sistema } from '@/routes';
 import type { Usuario } from '@/types/global';
 
 const menus: Record<Usuario['rol'], { texto: string; url: string }[]> = {
     paciente: [{ texto: 'Mis citas', url: misCitas.url() }],
-    odontologo: [
-        { texto: 'Agenda', url: agenda.url() },
-        { texto: 'Horarios', url: horarios.url() },
-        { texto: 'Servicios', url: servicios.url() },
-    ],
+    odontologo: [],
     administrador: [{ texto: 'Sistema', url: sistema.url() }],
 };
 
@@ -35,6 +24,16 @@ export default function PanelLayout({ children }: { children: ReactNode }) {
                   { texto: 'Mi cuenta', url: miCuenta.url() },
               ]
             : [];
+
+    if (props.usuario?.rol === 'odontologo') {
+        return (
+            <MarcoOdontologo>
+                <div className="max-w-3xl lg:pt-8 [&_h1]:font-titular [&_h1]:text-5xl [&_h1]:tracking-[-0.03em]">
+                    {children}
+                </div>
+            </MarcoOdontologo>
+        );
+    }
 
     return (
         <div className="min-h-dvh">

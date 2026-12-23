@@ -89,9 +89,9 @@ export default function SemanaHorario({ tramos }: Props) {
                     return (
                         <li
                             key={nombre}
-                            className="grid gap-3 border-b border-linea py-4 md:grid-cols-[8rem_minmax(0,24rem)_auto] md:items-start md:gap-6"
+                            className="grid gap-3 border-b border-linea py-4 md:grid-cols-[9rem_minmax(0,24rem)_auto] md:items-start md:gap-6"
                         >
-                            <h3 className="text-lg font-semibold md:pt-2.5">
+                            <h3 className="font-titular text-2xl leading-none tracking-[-0.02em] md:pt-3">
                                 {nombre}
                             </h3>
                             <div className="grid gap-3">
@@ -111,6 +111,7 @@ export default function SemanaHorario({ tramos }: Props) {
                                             nombre={`desde-${indice}`}
                                             etiqueta="Desde"
                                             etiquetaOculta
+                                            className="text-lg font-semibold"
                                             value={desde}
                                             onChange={(e) =>
                                                 cambiar(indice, {
@@ -129,6 +130,7 @@ export default function SemanaHorario({ tramos }: Props) {
                                             nombre={`hasta-${indice}`}
                                             etiqueta="Hasta"
                                             etiquetaOculta
+                                            className="text-lg font-semibold"
                                             value={hasta}
                                             onChange={(e) =>
                                                 cambiar(indice, {
@@ -172,7 +174,7 @@ export default function SemanaHorario({ tramos }: Props) {
                                 type="button"
                                 aria-label={`Agregar tramo al ${nombre.toLowerCase()}`}
                                 onClick={() => agregar(dia)}
-                                className="inline-flex min-h-12 items-center gap-1.5 justify-self-start rounded-control pr-2 font-semibold text-accion hover:underline"
+                                className="inline-flex min-h-12 items-center gap-1.5 justify-self-start rounded-control pr-2 font-semibold underline-offset-4 hover:underline"
                             >
                                 <Plus className="size-5" aria-hidden />
                                 Agregar tramo

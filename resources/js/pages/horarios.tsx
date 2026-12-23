@@ -3,7 +3,8 @@ import Boton from '@/components/Boton';
 import FormularioBloqueo from '@/components/FormularioBloqueo';
 import type { Tramo } from '@/components/SemanaHorario';
 import SemanaHorario from '@/components/SemanaHorario';
-import Titulo from '@/components/Titulo';
+import TituloEnColumna from '@/components/TituloEnColumna';
+import MarcoOdontologo from '@/layouts/MarcoOdontologo';
 import { quitar } from '@/routes/bloqueos';
 
 type Props = {
@@ -14,17 +15,20 @@ type Props = {
 
 export default function Horarios({ tramos, bloqueos, hoy }: Props) {
     return (
-        <>
-            <Titulo titulo="Horarios">
-                Las horas en que atiendes cada semana. Una cita tiene que caber
-                entera en un tramo.
-            </Titulo>
-            <div className="mt-8">
+        <MarcoOdontologo
+            columna={
+                <TituloEnColumna titulo="Horarios">
+                    Las horas en que atiendes cada semana. Una cita tiene que
+                    caber entera en un tramo.
+                </TituloEnColumna>
+            }
+        >
+            <div className="max-w-4xl lg:pt-10">
                 <SemanaHorario tramos={tramos} />
             </div>
 
-            <section className="mt-16">
-                <h2 className="text-2xl font-semibold tracking-tight">
+            <section className="mt-16 max-w-4xl">
+                <h2 className="font-titular text-4xl leading-none tracking-[-0.03em]">
                     Bloqueos
                 </h2>
                 <p className="mt-2 max-w-prose text-tinta-suave">
@@ -85,6 +89,6 @@ export default function Horarios({ tramos, bloqueos, hoy }: Props) {
                     </div>
                 </div>
             </section>
-        </>
+        </MarcoOdontologo>
     );
 }

@@ -4,16 +4,18 @@ import PanelLayout from '@/layouts/PanelLayout';
 
 const nombre = import.meta.env.VITE_APP_NAME || 'Vidadent';
 
-const sinMarco = ['portada', 'error', 'reservar', 'reserva-lista', 'cita'];
-const conPanel = [
-    'mis-citas',
+const sinMarco = [
+    'portada',
+    'error',
+    'reservar',
+    'reserva-lista',
+    'cita',
     'agenda',
+    'agenda-semana',
     'horarios',
     'servicios',
-    'sistema',
-    'mi-cuenta',
-    'doble-factor',
 ];
+const conPanel = ['mis-citas', 'sistema', 'mi-cuenta', 'doble-factor'];
 
 void createInertiaApp({
     title: (titulo) => (titulo ? `${titulo}, ${nombre}` : nombre),

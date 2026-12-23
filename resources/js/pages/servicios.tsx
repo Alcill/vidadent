@@ -3,7 +3,8 @@ import { useState } from 'react';
 import Boton from '@/components/Boton';
 import Campo from '@/components/Campo';
 import Selector from '@/components/Selector';
-import Titulo from '@/components/Titulo';
+import TituloEnColumna from '@/components/TituloEnColumna';
+import MarcoOdontologo from '@/layouts/MarcoOdontologo';
 import { duracion } from '@/lib/horas';
 import { activar, crear, desactivar, guardar } from '@/routes/servicios';
 
@@ -101,10 +102,10 @@ function Fila({
     return (
         <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
             <div className="min-w-0">
-                <h2 className="text-lg font-semibold break-words">
+                <h2 className="font-titular text-[1.75rem] leading-[1.05] tracking-[-0.02em] break-words">
                     {servicio.nombre}
                 </h2>
-                <p className="text-tinta-suave tabular-nums">
+                <p className="mt-1.5 text-lg text-tinta-suave tabular-nums">
                     {duracion(servicio.duracion_minutos)},{' '}
                     {servicio.precio
                         ? `Bs ${servicio.precio.replace('.', ',')}`
@@ -145,14 +146,18 @@ export default function Servicios({ servicios }: { servicios: Servicio[] }) {
     const cerrar = () => setAbierto(null);
 
     return (
-        <div className="max-w-3xl">
-            <Titulo titulo="Servicios">
-                Lo que un paciente puede reservar. Los inactivos no se ofrecen.
-            </Titulo>
-            <div className="mt-6 mb-8">
+        <MarcoOdontologo
+            columna={
+                <TituloEnColumna titulo="Servicios">
+                    Lo que un paciente puede reservar. Los inactivos no se
+                    ofrecen.
+                </TituloEnColumna>
+            }
+        >
+            <div className="mb-8 max-w-4xl lg:pt-10">
                 {abierto === 'nuevo' ? (
                     <section aria-label="Nuevo servicio">
-                        <h2 className="mb-4 text-xl font-semibold">
+                        <h2 className="mb-5 font-titular text-3xl leading-none tracking-[-0.02em]">
                             Nuevo servicio
                         </h2>
                         <FormularioServicio onCerrar={cerrar} />
@@ -164,13 +169,15 @@ export default function Servicios({ servicios }: { servicios: Servicio[] }) {
                 )}
             </div>
             {servicios.length === 0 ? (
-                <p>Todavía no hay servicios. Crea el primero.</p>
+                <p className="text-2xl font-semibold">
+                    Todavía no hay servicios. Crea el primero.
+                </p>
             ) : (
-                <ul className="border-t border-linea">
+                <ul className="max-w-4xl border-t border-linea">
                     {servicios.map((servicio) => (
                         <li
                             key={servicio.id}
-                            className="border-b border-linea py-4"
+                            className="border-b border-linea py-5"
                         >
                             {abierto === servicio.id ? (
                                 <FormularioServicio
@@ -187,6 +194,6 @@ export default function Servicios({ servicios }: { servicios: Servicio[] }) {
                     ))}
                 </ul>
             )}
-        </div>
+        </MarcoOdontologo>
     );
 }

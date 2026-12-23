@@ -42,6 +42,7 @@
     --radius-control: 0.5rem;
     --ease-salida: cubic-bezier(0.23, 1, 0.32, 1);
     --ease-vaiven: cubic-bezier(0.77, 0, 0.175, 1);
+    --ease-hoja: cubic-bezier(0.32, 0.72, 0, 1);
 }
 
 @layer base {
@@ -250,12 +251,114 @@
         }
     }
 
+    .linea-del-dia {
+        --minuto: 0.165rem;
+    }
+
+    .semana-a-escala {
+        --minuto: 0.0875rem;
+    }
+
+    .cita-nueva {
+        animation: llegar 700ms var(--ease-salida) both;
+    }
+
+    .tira {
+        scrollbar-width: thin;
+        overscroll-behavior-x: contain;
+    }
+
+    .hoja,
+    .hoja::backdrop {
+        --dura: 180ms;
+    }
+
+    .hoja[open],
+    .hoja[open]::backdrop {
+        --dura: 240ms;
+    }
+
+    .hoja {
+        position: fixed;
+        inset: auto 0 0;
+        width: 100%;
+        max-width: none;
+        max-height: 92dvh;
+        margin: 0;
+        overflow-y: auto;
+        overscroll-behavior: contain;
+        border-radius: 1rem 1rem 0 0;
+        background: var(--color-blanco);
+        color: var(--color-tinta);
+        transform: translateY(100%);
+        transition:
+            transform var(--dura) var(--ease-hoja),
+            opacity 160ms ease-out,
+            overlay var(--dura) allow-discrete,
+            display var(--dura) allow-discrete;
+
+        &[open] {
+            transform: none;
+
+            @starting-style {
+                transform: translateY(100%);
+            }
+        }
+
+        &:not([open]),
+        &:not([open])::backdrop {
+            pointer-events: none;
+        }
+
+        &::backdrop {
+            background: rgb(14 42 51 / 0.55);
+            opacity: 0;
+            transition:
+                opacity var(--dura) ease-out,
+                overlay var(--dura) allow-discrete,
+                display var(--dura) allow-discrete;
+        }
+
+        &[open]::backdrop {
+            opacity: 1;
+
+            @starting-style {
+                opacity: 0;
+            }
+        }
+
+        @media (width >= 48rem) {
+            inset: 0 0 0 auto;
+            width: min(34rem, 100%);
+            height: 100dvh;
+            max-height: none;
+            border-radius: 0;
+            transform: translateX(100%);
+
+            &[open] {
+                @starting-style {
+                    transform: translateX(100%);
+                }
+            }
+        }
+    }
+
     .cierre {
         animation: cubrir 520ms var(--ease-vaiven) both;
     }
 
     .cierre-dato {
         animation: subir 420ms var(--ease-salida) both;
+    }
+
+    @keyframes llegar {
+        from {
+            clip-path: inset(0 100% 0 0);
+        }
+
+        to {
+            clip-path: inset(0);
+        }
     }
 
     @keyframes posar {
@@ -334,9 +437,24 @@
         .entra-muela,
         .entra-sombra,
         .entra-apoyo,
+        .cita-nueva,
         .cierre,
         .cierre-dato {
             animation: aparecer 200ms ease-out both;
+        }
+
+        .hoja {
+            transform: none;
+            opacity: 0;
+
+            &[open] {
+                opacity: 1;
+
+                @starting-style {
+                    transform: none;
+                    opacity: 0;
+                }
+            }
         }
 
         .paso-entra,
