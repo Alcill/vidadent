@@ -58,9 +58,9 @@ export default function PanelCita({ servicio, eleccion, persona }: Props) {
             aria-label="Tu cita"
             className="sobre-tinta sticky top-0 hidden h-dvh flex-col overflow-y-auto bg-tinta px-10 py-10 text-blanco lg:flex xl:px-14"
         >
-            <div className="relative -mt-10 min-h-32 grow overflow-clip pt-10">
+            <div className="relative -mt-10 min-h-36 grow overflow-clip pt-10">
                 <h2 className="text-lg font-semibold">Tu cita</h2>
-                <Muela className="pointer-events-none absolute top-8 right-0 h-[min(54dvh,28vw)] w-auto max-w-none" />
+                <Muela className="pointer-events-none absolute top-8 right-0 h-[min(54dvh,28vw,calc(100%-2.75rem))] w-auto max-w-none" />
             </div>
             <Parte
                 nombre="Servicio"

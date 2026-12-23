@@ -28,6 +28,7 @@ export default function Escena({ resumen }: { resumen: Resumen }) {
     const accion = useRef<HTMLDivElement>(null);
     const horario = useRef<HTMLDivElement>(null);
     const frase = useRef<HTMLDivElement>(null);
+    const ingresar = useRef<HTMLAnchorElement>(null);
 
     useLayoutEffect(() => {
         const ajustar = () => {
@@ -62,7 +63,8 @@ export default function Escena({ resumen }: { resumen: Resumen }) {
             !lienzo.current ||
             !accion.current ||
             !horario.current ||
-            !frase.current
+            !frase.current ||
+            !ingresar.current
         ) {
             return;
         }
@@ -80,6 +82,7 @@ export default function Escena({ resumen }: { resumen: Resumen }) {
                 lienzo: lienzo.current,
                 apoyos: [accion.current, horario.current],
                 frase: frase.current,
+                ingresar: ingresar.current,
             },
             mapa,
         );
@@ -182,6 +185,7 @@ export default function Escena({ resumen }: { resumen: Resumen }) {
                     </div>
                 </div>
                 <Link
+                    ref={ingresar}
                     href={usuario ? inicio() : login()}
                     className="absolute top-[max(0.75rem,env(safe-area-inset-top))] right-3 inline-flex min-h-11 items-center rounded-control bg-fondo px-3 font-semibold underline-offset-4 hover:underline md:top-5 md:right-5"
                 >

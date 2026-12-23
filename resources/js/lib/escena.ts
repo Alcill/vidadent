@@ -13,6 +13,7 @@ export type Capas = {
     lienzo: HTMLCanvasElement;
     apoyos: HTMLElement[];
     frase: HTMLElement;
+    ingresar: HTMLElement;
 };
 
 const RELIEVE = 24;
@@ -36,6 +37,7 @@ export function animarEscena(capas: Capas, mapaUrl: string): () => void {
     const control = new AbortController();
     const { signal } = control;
     const medidas = { alto: 0, ancho: 0, recorrido: 1, ancha: false, sube: 0 };
+    const cruce = { arriba: 0, abajo: 0, letraArriba: 0, letraAbajo: 0 };
     const meta = { p: 0, x: 0, y: 0 };
     const ahora = { p: 0, x: 0, y: 0 };
     let relieve: Relieve | null = null;
@@ -55,16 +57,26 @@ export function animarEscena(capas: Capas, mapaUrl: string): () => void {
         const lado = ancha ? suave(entre(p, 0.05, 0.95)) * ancho * 0.24 : 0;
         const frase = suave(entre(p, 0.55, 0.85));
         const apoyo = 1 - entre(p, 0.1, 0.38);
+        const sube = -0.62 * alto * p - 5 * y;
 
         capas.fondo.style.transform = `translate3d(0, ${-0.08 * alto * p}px, 0)`;
-        capas.palabra.style.transform = `translate3d(${-8 * x}px, ${-0.62 * alto * p - 5 * y}px, 0)`;
+        capas.palabra.style.transform = `translate3d(${-8 * x}px, ${sube}px, 0)`;
         capas.sombra.style.transform = `translate3d(${lado + 5 * x}px, 0, 0) scale(${1 + 0.55 * p})`;
-        capas.sombra.style.opacity = String(1 - 0.68 * p);
+        capas.sombra.style.opacity = String(
+            ancha ? 1 - 0.68 * p : 1 - entre(p, 0.05, 0.5),
+        );
         capas.contacto.style.opacity = String(1 - entre(p, 0, 0.22));
         capas.muela.style.transform = `translate3d(${lado + 16 * x}px, ${-medidas.sube * p + 10 * y}px, 0) scale(${1 + CRECE * p})`;
         capas.frase.style.transform = `translate3d(0, ${(1 - frase) * 0.08 * alto}px, 0)`;
         mostrar(capas.frase, frase);
         capas.apoyos.forEach((elemento) => mostrar(elemento, apoyo));
+        mostrar(
+            capas.ingresar,
+            Math.max(
+                entre(cruce.letraArriba + sube - cruce.abajo, 4, 44),
+                entre(cruce.arriba - cruce.letraAbajo - sube, 4, 44),
+            ),
+        );
 
         const huella = `${x.toFixed(3)} ${y.toFixed(3)}`;
 
@@ -130,6 +142,12 @@ export function animarEscena(capas: Capas, mapaUrl: string): () => void {
                 raices + 16 - capas.frase.offsetTop,
             );
         }
+
+        const { palabra, ingresar } = capas;
+        cruce.arriba = ingresar.offsetTop;
+        cruce.abajo = ingresar.offsetTop + ingresar.offsetHeight;
+        cruce.letraArriba = palabra.offsetTop;
+        cruce.letraAbajo = palabra.offsetTop + palabra.offsetHeight;
 
         const densidad = Math.min(window.devicePixelRatio, 2) * (1 + CRECE);
         capas.lienzo.width = Math.round(capas.lienzo.clientWidth * densidad);
@@ -239,6 +257,7 @@ export function animarEscena(capas: Capas, mapaUrl: string): () => void {
             capas.contacto,
             capas.muela,
             capas.frase,
+            capas.ingresar,
             ...capas.apoyos,
         ]) {
             capa.removeAttribute('style');

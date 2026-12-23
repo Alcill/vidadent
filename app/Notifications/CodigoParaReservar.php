@@ -19,9 +19,9 @@ class CodigoParaReservar extends Notification
     {
         return (new MailMessage)
             ->subject('Tu código para reservar')
-            ->line('Escribe este código en la página donde estás reservando.')
-            ->line("# {$this->codigo}")
-            ->line('Vence en '.config()->integer('vidadent.codigo_minutos').' minutos y sirve una sola vez.')
-            ->line('Si no estás reservando una cita, no tienes que hacer nada.');
+            ->markdown('correos.codigo', [
+                'codigo' => $this->codigo,
+                'minutos' => config()->integer('vidadent.codigo_minutos'),
+            ]);
     }
 }

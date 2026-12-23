@@ -1,0 +1,170 @@
+body,
+body *:not(html):not(style):not(br):not(tr):not(code) {
+    box-sizing: border-box;
+    font-family:
+        'Hanken Grotesk', 'Instrument Sans', 'Helvetica Neue', Helvetica, Arial,
+        sans-serif;
+}
+
+body {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    background-color: #eef2f3;
+    color: #0e2a33;
+    -webkit-text-size-adjust: 100%;
+}
+
+.wrapper {
+    margin: 0;
+    padding: 0;
+    width: 100%;
+    background-color: #eef2f3;
+}
+
+.content {
+    margin: 0 auto;
+    padding: 0;
+    width: 100%;
+    max-width: 600px;
+}
+
+.header {
+    padding: 28px 48px;
+    background-color: #0e2a33;
+    text-align: left;
+}
+
+.header a {
+    color: #ffffff;
+    font-size: 26px;
+    font-weight: 900;
+    line-height: 1;
+    text-decoration: none;
+    text-transform: uppercase;
+}
+
+.inner-body {
+    background-color: #ffffff;
+}
+
+.content-cell {
+    padding: 44px 48px;
+    text-align: left;
+}
+
+h1 {
+    margin: 0 0 20px;
+    color: #0e2a33;
+    font-size: 34px;
+    font-weight: 900;
+    letter-spacing: -0.02em;
+    line-height: 1.08;
+}
+
+p {
+    margin: 0 0 16px;
+    color: #0e2a33;
+    font-size: 17px;
+    line-height: 1.5;
+}
+
+.codigo {
+    margin: 24px 0;
+    color: #0e2a33;
+    font-size: 56px;
+    font-weight: 900;
+    letter-spacing: 0.06em;
+    line-height: 1;
+    white-space: nowrap;
+    -webkit-user-select: all;
+    user-select: all;
+}
+
+.servicio {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 900;
+    line-height: 1.15;
+}
+
+.cuando {
+    margin: 20px 0 28px;
+}
+
+.numero {
+    padding: 0 18px 0 0;
+    color: #0e2a33;
+    font-size: 104px;
+    font-weight: 900;
+    letter-spacing: -0.04em;
+    line-height: 0.85;
+    vertical-align: bottom;
+}
+
+.dia {
+    color: #0e2a33;
+    font-size: 19px;
+    line-height: 1.25;
+    vertical-align: bottom;
+}
+
+.hora {
+    display: block;
+    margin-top: 6px;
+    color: #0e2a33;
+    font-size: 44px;
+    font-weight: 900;
+    letter-spacing: -0.03em;
+    line-height: 1;
+}
+
+.action {
+    margin: 28px 0;
+    padding: 0;
+}
+
+.button {
+    display: inline-block;
+    padding: 17px 28px;
+    border-radius: 8px;
+    background-color: #2b4bf2;
+    color: #ffffff;
+    font-size: 18px;
+    font-weight: 700;
+    line-height: 1.2;
+    text-align: center;
+    text-decoration: none;
+}
+
+.subcopy {
+    margin-top: 32px;
+    padding-top: 20px;
+    border-top: 1px solid #c9d4d8;
+    color: #46606a;
+}
+
+.subcopy p {
+    margin: 0;
+    color: #46606a;
+    font-size: 14px;
+}
+
+.subcopy a {
+    color: #46606a;
+}
+
+.footer {
+    padding: 24px 48px 40px;
+    text-align: left;
+}
+
+.footer p {
+    margin: 0;
+    color: #46606a;
+    font-size: 14px;
+}
+
+.break-all {
+    word-break: break-all;
+}
