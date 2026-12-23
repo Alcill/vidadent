@@ -1,0 +1,100 @@
+name: Calidad
+
+on:
+  push:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: calidad-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  calidad:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+
+    services:
+      db:
+        image: postgres:17.12-alpine
+        env:
+          POSTGRES_DB: vidadent_pruebas
+          POSTGRES_USER: vidadent
+          POSTGRES_HOST_AUTH_METHOD: trust
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready --username vidadent --dbname vidadent_pruebas"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+      redis:
+        image: redis:8.12.2-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+
+    env:
+      DB_HOST: 127.0.0.1
+      REDIS_HOST: 127.0.0.1
+
+    steps:
+      - name: Descargar el código
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Preparar PHP
+        uses: shivammathur/setup-php@c91f2a269170e088f7ac26baf75b2ed61772ce8a # v2
+        with:
+          php-version: '8.5'
+          extensions: pcntl, pdo_pgsql, redis
+          tools: composer:2.11.4
+          coverage: none
+
+      - name: Preparar Node
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: '26.15.1'
+          cache: npm
+
+      - name: Instalar paquetes de PHP
+        run: composer install --no-interaction --prefer-dist
+
+      - name: Instalar paquetes de Node
+        run: npm ci
+
+      - name: Preparar la aplicación
+        run: |
+          cp .env.example .env
+          php artisan key:generate
+          php artisan wayfinder:generate --with-form
+
+      - name: Estilo de PHP
+        run: composer lint:check
+
+      - name: Análisis de PHP
+        run: composer types:check
+
+      - name: Estilo y análisis de TypeScript
+        run: npm run check
+
+      - name: Tipos de TypeScript
+        run: npm run types:check
+
+      - name: Compilación
+        run: npm run build
+
+      - name: Pruebas
+        run: composer test
+
+      - name: Paquetes de PHP con fallos conocidos
+        run: composer audit
+
+      - name: Paquetes de Node con fallos conocidos
+        run: npm audit

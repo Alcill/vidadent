@@ -1,0 +1,92 @@
+name: vidadent
+
+services:
+    app:
+        build:
+            context: .
+            dockerfile: docker/php/Dockerfile
+            target: app
+            args:
+                USUARIO_ID: ${USUARIO_ID:-1000}
+                GRUPO_ID: ${GRUPO_ID:-1000}
+        image: vidadent-app:desarrollo
+        restart: 'no'
+        volumes:
+            - .:/var/www/html
+        depends_on:
+            db:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+
+    web:
+        image: caddy:2.11.9-alpine
+        restart: 'no'
+        ports:
+            - '127.0.0.1:${PUERTO_WEB:-8000}:80'
+        volumes:
+            - ./docker/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+            - ./public:/var/www/html/public:ro
+        tmpfs:
+            - /config
+            - /data
+        depends_on:
+            - app
+
+    db:
+        image: postgres:17.12-alpine
+        restart: 'no'
+        environment:
+            POSTGRES_DB: ${DB_DATABASE:-vidadent}
+            POSTGRES_USER: ${DB_USERNAME:-vidadent}
+            POSTGRES_PASSWORD: ${DB_PASSWORD:?falta DB_PASSWORD en el archivo .env}
+        volumes:
+            - db_datos:/var/lib/postgresql/data
+            - ./docker/db/crear-base-pruebas.sh:/docker-entrypoint-initdb.d/crear-base-pruebas.sh:ro
+        healthcheck:
+            test:
+                [
+                    'CMD-SHELL',
+                    'pg_isready --host 127.0.0.1 --username $$POSTGRES_USER --dbname $$POSTGRES_DB',
+                ]
+            interval: 5s
+            timeout: 3s
+            retries: 12
+
+    redis:
+        image: redis:8.12.2-alpine
+        restart: 'no'
+        command: ['redis-server', '--appendonly', 'yes']
+        volumes:
+            - redis_datos:/data
+        healthcheck:
+            test: ['CMD', 'redis-cli', 'ping']
+            interval: 5s
+            timeout: 3s
+            retries: 12
+
+    node:
+        build:
+            context: .
+            dockerfile: docker/php/Dockerfile
+            target: node
+            args:
+                USUARIO_ID: ${USUARIO_ID:-1000}
+                GRUPO_ID: ${GRUPO_ID:-1000}
+        image: vidadent-node:desarrollo
+        restart: 'no'
+        environment:
+            PUERTO_VITE: ${PUERTO_VITE:-5173}
+        ports:
+            - '127.0.0.1:${PUERTO_VITE:-5173}:${PUERTO_VITE:-5173}'
+        volumes:
+            - .:/var/www/html
+        depends_on:
+            db:
+                condition: service_healthy
+            redis:
+                condition: service_healthy
+
+volumes:
+    db_datos:
+    redis_datos:
