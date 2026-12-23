@@ -2,14 +2,14 @@
 
 Sistema de citas para un consultorio dental. El paciente reserva solo y el odontólogo ve su agenda ordenada.
 
-Estado actual, base del proyecto. Todavía no incluye citas, horarios ni servicios.
+Estado actual, cuentas y roles. Todavía no incluye citas, horarios ni servicios.
 
 ## Stack
 
 - PHP 8.5 y Laravel 13
 - React 19 con TypeScript, Inertia 3 y Tailwind 4
 - PostgreSQL 17 y Redis 8
-- Vite, Pest, Pint y Larastan
+- Vite, Pest, Playwright, Pint y Larastan
 - Docker Compose, Caddy y GitHub Actions
 
 ## Requisitos
@@ -58,6 +58,28 @@ Los comandos se ejecutan dentro de la carpeta del proyecto.
 
 Si `id -u` o `id -g` no muestran 1000, cambia `USUARIO_ID` y `GRUPO_ID` en `.env` antes de construir. Si cambias `PUERTO_WEB`, cambia también `APP_URL`.
 
+## Cuentas
+
+Los pacientes se registran desde la página. Las cuentas del odontólogo y del administrador se crean con este comando, que pregunta el rol, el nombre, el correo y la contraseña.
+
+```sh
+docker compose exec app php artisan vidadent:crear-personal
+```
+
+La contraseña no se ve al escribirla y necesita al menos 12 caracteres. El administrador tiene que activar la verificación en dos pasos la primera vez que ingresa.
+
+## Correos de prueba
+
+Ningún correo sale a internet. Los de verificación y de contraseña se ven en <http://localhost:8025>.
+
+## Ingreso con Google
+
+Es opcional y solo para pacientes. Sin claves, el botón no aparece.
+
+1. En Google Cloud, crea un cliente de OAuth de tipo aplicación web.
+2. Como dirección de retorno autorizada, pon `http://localhost:8000/ingresar/google/retorno`.
+3. Llena en `.env` las variables `GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET` y `GOOGLE_REDIRECT_URI`. La última lleva la misma dirección del paso 2.
+
 ## Uso diario
 
 | Comando                  | Qué hace                                          |
@@ -83,6 +105,12 @@ Solo las pruebas.
 
 ```sh
 docker compose exec node composer test
+```
+
+Recorridos en un navegador, contra la base `vidadent_recorridos`. La primera vez se construye una imagen con Chromium.
+
+```sh
+docker compose run --rm recorridos
 ```
 
 Corregir el estilo automáticamente.
