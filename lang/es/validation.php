@@ -160,6 +160,13 @@ return [
 
     'attributes' => [
         'clave_actual' => 'contraseña actual',
+        'desde' => 'desde',
+        'duracion_minutos' => 'duración',
+        'fecha' => 'fecha',
+        'hasta' => 'hasta',
+        'motivo' => 'motivo',
+        'precio' => 'precio',
+        'ultima_fecha' => 'último día',
         'current_password' => 'contraseña actual',
         'email' => 'correo',
         'nombre' => 'nombre',

@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Cuentas;
 
 use App\Actions\IngresarConGoogle;
+use App\Enums\TipoEvento;
 use App\Exceptions\IngresoRechazado;
 use App\Http\Controllers\Controller;
+use App\Services\RegistroDeSeguridad;
 use GuzzleHttp\Exception\GuzzleException;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -31,7 +33,7 @@ class GoogleController extends Controller
         return $this->google()->redirect();
     }
 
-    public function retorno(Request $request, IngresarConGoogle $ingresar): RedirectResponse
+    public function retorno(Request $request, IngresarConGoogle $ingresar, RegistroDeSeguridad $registro): RedirectResponse
     {
         abort_unless(self::disponible(), 404);
 
@@ -50,6 +52,8 @@ class GoogleController extends Controller
                 nombre: $google->getName(),
             );
         } catch (IngresoRechazado $e) {
+            $registro->anotar(TipoEvento::IngresoFallido, $e->user, $request->ip());
+
             return to_route('login')->with('error', $e->getMessage());
         } catch (InvalidStateException|GuzzleException) {
             return to_route('login')->with('error', 'No pudimos completar el ingreso con Google. Inténtalo otra vez.');

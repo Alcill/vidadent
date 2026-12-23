@@ -3,13 +3,17 @@
 namespace App\Actions;
 
 use App\Enums\Rol;
+use App\Enums\TipoEvento;
 use App\Exceptions\IngresoRechazado;
 use App\Models\User;
+use App\Services\RegistroDeSeguridad;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 
 class IngresarConGoogle
 {
+    public function __construct(private RegistroDeSeguridad $registro) {}
+
     public function handle(string $googleId, string $email, bool $correoVerificado, ?string $nombre): User
     {
         if ($googleId === '' || $email === '' || ! $correoVerificado) {
@@ -37,15 +41,15 @@ class IngresarConGoogle
     private function comprobar(User $user, string $googleId): void
     {
         if (! $user->esPaciente()) {
-            throw new IngresoRechazado('Esa cuenta no entra con Google. Ingresa con tu correo y contraseña.');
+            throw new IngresoRechazado('Esa cuenta no entra con Google. Ingresa con tu correo y contraseña.', $user);
         }
 
         if ($user->estaSuspendida()) {
-            throw new IngresoRechazado('Tu cuenta está suspendida. Comunícate con el consultorio.');
+            throw new IngresoRechazado('Tu cuenta está suspendida. Comunícate con el consultorio.', $user);
         }
 
         if ($user->google_id !== null && $user->google_id !== $googleId) {
-            throw new IngresoRechazado('Ese correo ya está unido a otra cuenta de Google. Ingresa con tu contraseña.');
+            throw new IngresoRechazado('Ese correo ya está unido a otra cuenta de Google. Ingresa con tu contraseña.', $user);
         }
     }
 
@@ -65,10 +69,16 @@ class IngresarConGoogle
 
     private function unir(User $user, string $googleId): void
     {
+        $this->registro->anotar(TipoEvento::GoogleUnido, $user, request()->ip());
+
         if ($user->hasVerifiedEmail()) {
             $user->forceFill(['google_id' => $googleId])->save();
 
             return;
+        }
+
+        if ($user->hasEnabledTwoFactorAuthentication()) {
+            $this->registro->anotar(TipoEvento::DobleFactorDesactivado, $user, request()->ip());
         }
 
         $user->cerrarSesiones();

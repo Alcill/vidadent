@@ -2,14 +2,18 @@
 
 namespace App\Actions;
 
+use App\Enums\TipoEvento;
 use App\Exceptions\CambioDeCorreoRechazado;
 use App\Models\User;
+use App\Services\RegistroDeSeguridad;
 use Illuminate\Database\UniqueConstraintViolationException;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 class ConfirmarCorreo
 {
+    public function __construct(private RegistroDeSeguridad $registro) {}
+
     public function handle(User $user, string $codigo): void
     {
         try {
@@ -25,6 +29,8 @@ class ConfirmarCorreo
 
             throw new CambioDeCorreoRechazado('Ese correo ya lo usa otra cuenta. Tu correo sigue siendo el de antes.');
         }
+
+        $this->registro->anotar(TipoEvento::CambioCorreoConfirmado, $user, request()->ip());
     }
 
     private function confirmar(User $user, string $codigo): bool

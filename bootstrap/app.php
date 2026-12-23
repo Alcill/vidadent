@@ -5,9 +5,11 @@ use App\Http\Middleware\ExigirDatosCompletos;
 use App\Http\Middleware\ExigirDobleFactor;
 use App\Http\Middleware\ExigirRol;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Services\RegistroDeSeguridad;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
+use Illuminate\Http\Exceptions\ThrottleRequestsException;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -41,6 +43,10 @@ return Application::configure(basePath: dirname(__DIR__))
 
         $exceptions->respond(function (Response $response, Throwable $e, Request $request): Response {
             $estado = $response->getStatusCode();
+
+            if ($e instanceof ThrottleRequestsException) {
+                app(RegistroDeSeguridad::class)->anotarLimite((string) $request->route()?->getName(), $request->user(), $request->ip());
+            }
 
             if ($estado === 419) {
                 return back()->with('error', 'La página caducó. Inténtalo otra vez.');

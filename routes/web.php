@@ -8,6 +8,9 @@ use App\Http\Controllers\Cuentas\GoogleController;
 use App\Http\Controllers\Cuentas\MiCuentaController;
 use App\Http\Controllers\Cuentas\RegistroController;
 use App\Http\Controllers\InicioController;
+use App\Http\Controllers\Odontologo\BloqueoController;
+use App\Http\Controllers\Odontologo\HorarioController;
+use App\Http\Controllers\Odontologo\ServicioController;
 use Illuminate\Support\Facades\Route;
 
 Route::inertia('/', 'portada')->name('portada');
@@ -41,6 +44,19 @@ Route::middleware('auth')->group(function () {
         Route::middleware(['doble-factor', 'datos-completos'])->group(function () {
             Route::inertia('mis-citas', 'mis-citas')->middleware('rol:paciente')->name('mis-citas');
             Route::inertia('agenda', 'agenda')->middleware('rol:odontologo')->name('agenda');
+            Route::middleware('rol:odontologo')->group(function () {
+                Route::get('horarios', [HorarioController::class, 'edit'])->name('horarios');
+                Route::put('horarios', [HorarioController::class, 'update'])->name('horarios.guardar');
+                Route::post('bloqueos', [BloqueoController::class, 'store'])->name('bloqueos.crear');
+                Route::delete('bloqueos/{bloqueo}', [BloqueoController::class, 'destroy'])->name('bloqueos.quitar');
+
+                Route::get('servicios', [ServicioController::class, 'index'])->name('servicios');
+                Route::post('servicios', [ServicioController::class, 'store'])->name('servicios.crear');
+                Route::put('servicios/{servicio}', [ServicioController::class, 'update'])->name('servicios.guardar');
+                Route::post('servicios/{servicio}/activar', [ServicioController::class, 'activar'])->name('servicios.activar');
+                Route::post('servicios/{servicio}/desactivar', [ServicioController::class, 'desactivar'])->name('servicios.desactivar');
+            });
+
             Route::inertia('sistema', 'sistema')->middleware('rol:administrador')->name('sistema');
 
             Route::get('mi-cuenta', [MiCuentaController::class, 'edit'])->name('mi-cuenta');

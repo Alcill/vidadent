@@ -7,6 +7,7 @@ use App\Actions\Fortify\VerificarCredenciales;
 use App\Http\Controllers\Cuentas\GoogleController;
 use App\Http\Responses\EnlaceDeClaveEnviado;
 use App\Models\User;
+use App\Services\RegistroDeSeguridad;
 use Illuminate\Cache\RateLimiting\Limit;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -55,9 +56,14 @@ class FortifyServiceProvider extends ServiceProvider
 
     private function configurarLimites(): void
     {
-        $avisar = fn (Request $request): RedirectResponse => back()->withErrors([
-            'email' => 'Demasiados intentos. Espera un minuto y vuelve a intentarlo.',
-        ]);
+        $anotar = fn (Request $request) => app(RegistroDeSeguridad::class)
+            ->anotarLimite((string) $request->route()?->getName(), $request->user(), $request->ip());
+
+        $avisar = function (Request $request) use ($anotar): RedirectResponse {
+            $anotar($request);
+
+            return back()->withErrors(['email' => 'Demasiados intentos. Espera un minuto y vuelve a intentarlo.']);
+        };
 
         RateLimiter::for('login', fn (Request $request) => [
             Limit::perMinute(5)
@@ -76,7 +82,11 @@ class FortifyServiceProvider extends ServiceProvider
 
         RateLimiter::for('google', fn (Request $request) => Limit::perMinute(10)
             ->by((string) $request->ip())
-            ->response(fn () => to_route('login')->with('error', 'Demasiados intentos. Espera un minuto y vuelve a intentarlo.')));
+            ->response(function (Request $request) use ($anotar): RedirectResponse {
+                $anotar($request);
+
+                return to_route('login')->with('error', 'Demasiados intentos. Espera un minuto y vuelve a intentarlo.');
+            }));
 
         RateLimiter::for('two-factor', fn (Request $request) => Limit::perMinute(5)
             ->by((string) $request->session()->get('login.id')));
