@@ -6,6 +6,8 @@ use App\Casts\MomentoUtc;
 use App\Enums\EstadoCita;
 use Carbon\CarbonImmutable;
 use Database\Factories\CitaFactory;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -19,8 +21,9 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property CarbonImmutable $inicio
  * @property CarbonImmutable $fin
  * @property EstadoCita $estado
- * @property int $creada_por
+ * @property int|null $creada_por
  * @property-read Paciente $paciente
+ * @property-read Odontologo $odontologo
  * @property-read Servicio $servicio
  */
 class Cita extends Model
@@ -29,6 +32,19 @@ class Cita extends Model
     use HasFactory;
 
     protected $table = 'citas';
+
+    /** @param  Builder<Cita>  $consulta */
+    #[Scope]
+    protected function pendientes(Builder $consulta): void
+    {
+        $consulta->where('estado', EstadoCita::Reservada)->where('inicio', '>', now());
+    }
+
+    public function sePuedeCancelar(): bool
+    {
+        return $this->estado === EstadoCita::Reservada
+            && $this->inicio >= now()->addHours(config()->integer('vidadent.horas_para_cancelar'));
+    }
 
     /** @return BelongsTo<Paciente, $this> */
     public function paciente(): BelongsTo

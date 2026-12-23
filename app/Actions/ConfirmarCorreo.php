@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\DB;
 
 class ConfirmarCorreo
 {
-    public function __construct(private RegistroDeSeguridad $registro) {}
+    public function __construct(private RegistroDeSeguridad $registro, private UnirCitasPorCorreo $unirCitas) {}
 
     public function handle(User $user, string $codigo): void
     {
@@ -47,10 +47,13 @@ class ConfirmarCorreo
             return false;
         }
 
-        return $cuenta->forceFill([
+        $cuenta->forceFill([
             'email' => $pendiente,
             'email_verified_at' => now(),
             'correo_pendiente' => null,
         ])->save();
+        $this->unirCitas->handle($cuenta);
+
+        return true;
     }
 }

@@ -1,10 +1,14 @@
 <?php
 
+use App\Exceptions\CancelacionRechazada;
 use App\Exceptions\ChoqueConCitas;
 use App\Exceptions\HoraOcupada;
 use App\Exceptions\ReservaRechazada;
+use App\Exceptions\TopeDeCitas;
 use App\Models\Bloqueo;
 use App\Models\Cita;
+use App\Models\HistorialCita;
+use App\Models\Paciente;
 use App\Models\Servicio;
 use App\Models\User;
 use App\Support\Fecha;
@@ -90,9 +94,38 @@ test('dos pedidos a la vez del mismo paciente no pasan el tope', function () {
         pedido($user, $this->lunes->setTime(15, 0)->toIso8601String()),
     ]);
 
-    expect($salidas[0])->toStartWith(ReservaRechazada::class.'|Ya tienes 2 citas pendientes.')
+    expect($salidas[0])->toStartWith(TopeDeCitas::class.'|Ya tienes 2 citas pendientes.')
         ->and($salidas[1])->toBe('entró')
         ->and(Cita::count())->toBe(2);
+});
+
+test('dos pedidos sin cuenta a la vez con el mismo correo no pasan el tope', function () {
+    $ficha = Paciente::factory()->create(['nombre' => 'Persona Cero', 'correo' => 'misma@example.com']);
+    Cita::factory()->para($this->odontologo, $this->lunes->toDateString().' 17:00')->create(['paciente_id' => $ficha->id]);
+    $sinCuenta = fn (string $nombre, int $hora): array => [
+        'accion' => 'sin-cuenta',
+        'nombre' => $nombre,
+        'correo' => 'misma@example.com',
+        'inicio' => $this->lunes->setTime($hora, 0)->toIso8601String(),
+    ];
+
+    $salidas = aLaVez([$sinCuenta('Persona Uno', 9), $sinCuenta('Persona Dos', 15)]);
+
+    expect($salidas[0])->toStartWith(TopeDeCitas::class)
+        ->and($salidas[1])->toBe('entró')
+        ->and(Cita::count())->toBe(2)
+        ->and(Paciente::where('correo', 'misma@example.com')->count())->toBe(2);
+});
+
+test('cancelar la misma cita dos veces a la vez, cuenta una', function () {
+    $user = User::factory()->paciente()->create();
+    $cita = Cita::factory()->para($this->odontologo, $this->lunes->toDateString().' 09:00')->create(['paciente_id' => $user->titular->id]);
+    $cancelar = ['accion' => 'cancelar', 'cita' => $cita->id, 'inicio' => $cita->inicio->toIso8601String()];
+
+    $salidas = aLaVez([$cancelar, $cancelar]);
+
+    expect($salidas)->toBe([CancelacionRechazada::class.'|Esa cita ya estaba cancelada.', 'entró'])
+        ->and(HistorialCita::where('accion', 'cancelada')->count())->toBe(1);
 });
 
 test('un bloqueo y una reserva a la vez no se pisan sin aviso', function () {

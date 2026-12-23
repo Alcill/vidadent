@@ -7,6 +7,7 @@ use App\Enums\EstadoDia;
 use App\Enums\ModoReserva;
 use App\Exceptions\HoraOcupada;
 use App\Exceptions\ReservaRechazada;
+use App\Exceptions\TopeDeCitas;
 use App\Models\Cita;
 use App\Models\HistorialCita;
 use App\Models\Odontologo;
@@ -14,6 +15,7 @@ use App\Models\Paciente;
 use App\Models\Servicio;
 use App\Models\User;
 use App\Services\Disponibilidad;
+use App\Support\CandadoDePersona;
 use App\Support\Fecha;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -29,12 +31,14 @@ class ReservarCita
 
     public function __construct(private Disponibilidad $disponibilidad) {}
 
-    public function handle(Paciente $paciente, Odontologo $odontologo, Servicio $servicio, CarbonInterface $inicio, User $autor): Cita
+    public function handle(Paciente $paciente, Odontologo $odontologo, Servicio $servicio, CarbonInterface $inicio, ?User $autor): Cita
     {
-        Gate::forUser($autor)->authorize('create', [Cita::class, $paciente, $odontologo]);
+        if ($autor !== null) {
+            Gate::forUser($autor)->authorize('create', [Cita::class, $paciente, $odontologo]);
+        }
 
         $inicio = CarbonImmutable::instance($inicio)->utc()->startOfSecond();
-        $modo = $autor->esPaciente() ? ModoReserva::Paciente : ModoReserva::Odontologo;
+        $modo = $autor === null || $autor->esPaciente() ? ModoReserva::Paciente : ModoReserva::Odontologo;
 
         try {
             return DB::transaction(
@@ -46,9 +50,10 @@ class ReservarCita
         }
     }
 
-    private function reservar(Paciente $paciente, Odontologo $odontologo, Servicio $servicio, CarbonImmutable $inicio, User $autor, ModoReserva $modo): Cita
+    private function reservar(Paciente $paciente, Odontologo $odontologo, Servicio $servicio, CarbonImmutable $inicio, ?User $autor, ModoReserva $modo): Cita
     {
-        Paciente::whereKey($paciente->id)->lockForUpdate()->firstOrFail();
+        CandadoDePersona::tomar($paciente);
+        $paciente = Paciente::whereKey($paciente->id)->lockForUpdate()->firstOrFail();
         Odontologo::whereKey($odontologo->id)->sharedLock()->firstOrFail();
         $servicio = Servicio::whereKey($servicio->id)->sharedLock()->firstOrFail();
 
@@ -71,13 +76,13 @@ class ReservarCita
             'fin' => $fin,
             'estado' => EstadoCita::Reservada,
         ];
-        $cita = Cita::forceCreate([...$datos, 'creada_por' => $autor->id]);
+        $cita = Cita::forceCreate([...$datos, 'creada_por' => $autor?->id]);
 
         HistorialCita::forceCreate([
             'cita_id' => $cita->id,
             'accion' => 'reservada',
             'despues' => $datos,
-            'user_id' => $autor->id,
+            'user_id' => $autor?->id,
             'creado_en' => now(),
         ]);
 
@@ -109,13 +114,12 @@ class ReservarCita
     private function comprobarTope(Paciente $paciente): void
     {
         $tope = config()->integer('vidadent.citas_pendientes');
-        $pendientes = Cita::whereBelongsTo($paciente)
-            ->where('estado', EstadoCita::Reservada)
-            ->where('inicio', '>', now())
+        $pendientes = Cita::pendientes()
+            ->whereIn('paciente_id', $paciente->deLaMismaPersona()->select('id'))
             ->count();
 
         if ($pendientes >= $tope) {
-            throw new ReservaRechazada("Ya tienes {$tope} citas pendientes. Cancela una para reservar otra.");
+            throw new TopeDeCitas($tope);
         }
     }
 }

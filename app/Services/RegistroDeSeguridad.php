@@ -25,7 +25,7 @@ class RegistroDeSeguridad
         }
     }
 
-    public function anotarLimite(string $lugar, ?User $user, ?string $ip): void
+    public function anotarLimite(string $lugar, ?User $user, ?string $ip, TipoEvento $tipo = TipoEvento::LimiteAlcanzado): void
     {
         try {
             $esNuevo = Cache::add("limite-anotado:{$lugar}|{$ip}|{$user?->id}", true, 60);
@@ -35,7 +35,7 @@ class RegistroDeSeguridad
         }
 
         if ($esNuevo) {
-            $this->anotar(TipoEvento::LimiteAlcanzado, $user, $ip);
+            $this->anotar($tipo, $user, $ip);
         }
     }
 }

@@ -14,6 +14,18 @@ return [
 
     'citas_pendientes' => 2,
 
+    'codigo_minutos' => 10,
+
+    'codigo_intentos' => 5,
+
+    'codigo_segundos_reenvio' => 60,
+
+    'telefono' => env('CONSULTORIO_TELEFONO'),
+
+    'whatsapp' => env('CONSULTORIO_WHATSAPP'),
+
+    'direccion' => env('CONSULTORIO_DIRECCION'),
+
     'dias_eventos_seguridad' => 180,
 
 ];

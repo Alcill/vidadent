@@ -12,7 +12,7 @@ use Illuminate\Support\Str;
 
 class IngresarConGoogle
 {
-    public function __construct(private RegistroDeSeguridad $registro) {}
+    public function __construct(private RegistroDeSeguridad $registro, private UnirCitasPorCorreo $unirCitas) {}
 
     public function handle(string $googleId, string $email, bool $correoVerificado, ?string $nombre): User
     {
@@ -63,6 +63,7 @@ class IngresarConGoogle
         $user->google_id = $googleId;
         $user->email_verified_at = now();
         $user->save();
+        $this->unirCitas->handle($user);
 
         return $user;
     }
@@ -90,5 +91,6 @@ class IngresarConGoogle
             'two_factor_recovery_codes' => null,
             'two_factor_confirmed_at' => null,
         ])->save();
+        $this->unirCitas->handle($user);
     }
 }

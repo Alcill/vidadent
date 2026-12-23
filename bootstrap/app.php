@@ -5,6 +5,7 @@ use App\Http\Middleware\ExigirDatosCompletos;
 use App\Http\Middleware\ExigirDobleFactor;
 use App\Http\Middleware\ExigirRol;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\ListoParaReservar;
 use App\Services\RegistroDeSeguridad;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
@@ -28,6 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'rol' => ExigirRol::class,
             'doble-factor' => ExigirDobleFactor::class,
             'datos-completos' => ExigirDatosCompletos::class,
+            'listo-para-reservar' => ListoParaReservar::class,
         ]);
 
         $middleware->web(append: [

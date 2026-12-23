@@ -8,12 +8,38 @@ use App\Http\Controllers\Cuentas\GoogleController;
 use App\Http\Controllers\Cuentas\MiCuentaController;
 use App\Http\Controllers\Cuentas\RegistroController;
 use App\Http\Controllers\InicioController;
+use App\Http\Controllers\MisCitasController;
 use App\Http\Controllers\Odontologo\BloqueoController;
 use App\Http\Controllers\Odontologo\HorarioController;
 use App\Http\Controllers\Odontologo\ServicioController;
+use App\Http\Controllers\PortadaController;
+use App\Http\Controllers\Reserva\CitaPorEnlaceController;
+use App\Http\Controllers\Reserva\ReservarController;
 use Illuminate\Support\Facades\Route;
 
-Route::inertia('/', 'portada')->name('portada');
+Route::get('/', PortadaController::class)->name('portada');
+
+Route::middleware('listo-para-reservar')->group(function () {
+    Route::get('reservar', [ReservarController::class, 'show'])->name('reservar');
+    Route::post('reservar', [ReservarController::class, 'confirmar'])
+        ->middleware('throttle:20,1')
+        ->name('reservar.confirmar');
+    Route::post('reservar/datos', [ReservarController::class, 'datos'])
+        ->middleware('throttle:pedir-codigo')
+        ->name('reservar.datos');
+    Route::post('reservar/codigo', [ReservarController::class, 'comprobar'])
+        ->middleware('throttle:probar-codigo')
+        ->name('reservar.codigo');
+    Route::post('reservar/codigo/reenviar', [ReservarController::class, 'reenviar'])
+        ->middleware('throttle:pedir-codigo')
+        ->name('reservar.reenviar');
+    Route::get('reservar/lista', [ReservarController::class, 'lista'])->name('reservar.lista');
+});
+
+Route::middleware(['signed', 'throttle:30,1'])->group(function () {
+    Route::get('cita/{cita}', [CitaPorEnlaceController::class, 'show'])->name('cita.ver');
+    Route::post('cita/{cita}/cancelar', [CitaPorEnlaceController::class, 'cancelar'])->name('cita.cancelar');
+});
 
 Route::middleware('guest')->group(function () {
     Route::get('registro', [RegistroController::class, 'create'])->name('registro');
@@ -42,7 +68,12 @@ Route::middleware('auth')->group(function () {
         });
 
         Route::middleware(['doble-factor', 'datos-completos'])->group(function () {
-            Route::inertia('mis-citas', 'mis-citas')->middleware('rol:paciente')->name('mis-citas');
+            Route::middleware('rol:paciente')->group(function () {
+                Route::get('mis-citas', [MisCitasController::class, 'index'])->name('mis-citas');
+                Route::post('mis-citas/{cita}/cancelar', [MisCitasController::class, 'cancelar'])
+                    ->whereNumber('cita')
+                    ->name('mis-citas.cancelar');
+            });
             Route::inertia('agenda', 'agenda')->middleware('rol:odontologo')->name('agenda');
             Route::middleware('rol:odontologo')->group(function () {
                 Route::get('horarios', [HorarioController::class, 'edit'])->name('horarios');

@@ -2,12 +2,18 @@
 
 namespace App\Policies;
 
+use App\Models\Cita;
 use App\Models\Odontologo;
 use App\Models\Paciente;
 use App\Models\User;
 
 class CitaPolicy
 {
+    public function cancel(User $user, Cita $cita): bool
+    {
+        return $user->esPaciente() && $cita->paciente->user_id === $user->id;
+    }
+
     public function create(User $user, Paciente $paciente, Odontologo $odontologo): bool
     {
         return $user->esPaciente()

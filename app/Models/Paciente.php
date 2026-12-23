@@ -5,6 +5,7 @@ namespace App\Models;
 use Carbon\CarbonInterface;
 use Database\Factories\PacienteFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
@@ -15,6 +16,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property bool $es_titular
  * @property string $nombre
  * @property string $telefono
+ * @property string|null $correo
  * @property CarbonInterface|null $acepta_mensajes_en
  */
 #[Fillable(['nombre', 'telefono'])]
@@ -29,6 +31,20 @@ class Paciente extends Model
     public function user(): BelongsTo
     {
         return $this->belongsTo(User::class);
+    }
+
+    /**
+     * Fichas de la misma persona.
+     *
+     * @return Builder<Paciente>
+     */
+    public function deLaMismaPersona(): Builder
+    {
+        return match (true) {
+            $this->user_id !== null => self::where('user_id', $this->user_id),
+            $this->correo !== null => self::whereNull('user_id')->where('correo', $this->correo),
+            default => self::whereKey($this->id),
+        };
     }
 
     public function aceptarMensajes(bool $acepta): static

@@ -22,6 +22,15 @@ class Fecha
         return CarbonImmutable::instance($momento)->setTimezone(self::zona());
     }
 
+    public static function valida(mixed $fecha): ?string
+    {
+        return is_string($fecha)
+            && preg_match('/^(20\d\d)-(\d\d)-(\d\d)$/D', $fecha, $partes)
+            && checkdate((int) $partes[2], (int) $partes[3], (int) $partes[1])
+                ? $fecha
+                : null;
+    }
+
     public static function larga(CarbonInterface $momento): string
     {
         return self::local($momento)->settings(['locale' => 'es'])->isoFormat('dddd D [de] MMMM [de] YYYY');

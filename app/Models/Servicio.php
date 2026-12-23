@@ -4,6 +4,8 @@ namespace App\Models;
 
 use Database\Factories\ServicioFactory;
 use Illuminate\Database\Eloquent\Attributes\Fillable;
+use Illuminate\Database\Eloquent\Attributes\Scope;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 
@@ -23,6 +25,13 @@ class Servicio extends Model
     protected $table = 'servicios';
 
     protected $attributes = ['activo' => true];
+
+    /** @param  Builder<Servicio>  $consulta */
+    #[Scope]
+    protected function activos(Builder $consulta): void
+    {
+        $consulta->where('activo', true)->orderBy('duracion_minutos')->orderBy('nombre');
+    }
 
     /**
      * @return array<string, string>
