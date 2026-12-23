@@ -1,5 +1,7 @@
 <?php
 
+use App\Enums\TipoEvento;
+use App\Models\EventoSeguridad;
 use App\Models\User;
 use PragmaRX\Google2FA\Google2FA;
 
@@ -20,6 +22,7 @@ test('activar pide confirmar un código y muestra los de respaldo una sola vez',
     expect($this->get(route('doble-factor'))->inertiaProps('codigos'))->toHaveCount(8)
         ->and($this->get(route('doble-factor'))->inertiaProps('codigos'))->toBeEmpty();
     $this->get(route('sistema'))->assertOk();
+    expect(EventoSeguridad::sole())->tipo->toBe(TipoEvento::DobleFactorActivado)->user_id->toBe($admin->id);
 });
 
 test('los ajustes piden confirmar la contraseña', function () {

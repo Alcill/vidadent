@@ -2,7 +2,7 @@
 
 Sistema de citas para un consultorio dental. El paciente reserva solo y el odontólogo ve su agenda ordenada.
 
-Estado actual, cuentas y roles. Todavía no incluye citas, horarios ni servicios.
+Estado actual, cuentas, servicios, horarios y bloqueos. Las citas ya tienen su lógica, todavía sin pantalla.
 
 ## Stack
 
@@ -67,6 +67,24 @@ docker compose exec app php artisan vidadent:crear-personal
 ```
 
 La contraseña no se ve al escribirla y necesita al menos 12 caracteres. El administrador tiene que activar la verificación en dos pasos la primera vez que ingresa.
+
+## Servicios y horarios
+
+Los servicios iniciales y el horario del odontólogo se cargan con este comando. Se puede repetir, no duplica ni pisa cambios.
+
+```sh
+docker compose exec app php artisan db:seed
+```
+
+Si hay servicios, no agrega ninguno. Si un odontólogo no tiene horario, le carga el inicial. Después se cambian desde el panel, en Horarios y Servicios. Los topes de reserva están en `config/vidadent.php`.
+
+## Eventos de seguridad
+
+El sistema anota ingresos, intentos fallidos y cambios de seguridad. Este comando borra los de más de 180 días.
+
+```sh
+docker compose exec app php artisan vidadent:borrar-eventos
+```
 
 ## Correos de prueba
 

@@ -16,7 +16,7 @@ export default defineConfig({
     },
     webServer: {
         command:
-            'php artisan migrate --force && php artisan migrate:fresh --force && php artisan serve --no-reload --host=127.0.0.1 --port=8100',
+            'php artisan migrate --force && php artisan migrate:fresh --force && php artisan tinker --execute="require base_path(\'tests/recorridos/preparar.php\');" && php artisan serve --no-reload --host=127.0.0.1 --port=8100',
         url: `${direccion}/up`,
         timeout: 60_000,
         env: {
