@@ -73,7 +73,7 @@ return [
     |
     */
 
-    'home' => '/dashboard',
+    'home' => '/inicio',
 
     /*
     |--------------------------------------------------------------------------
@@ -101,7 +101,7 @@ return [
     |
     */
 
-    'middleware' => ['web'],
+    'middleware' => ['web', 'throttle:cuentas'],
 
     /*
     |--------------------------------------------------------------------------
@@ -117,7 +117,6 @@ return [
     'limiters' => [
         'login' => 'login',
         'two-factor' => 'two-factor',
-        'passkeys' => 'passkeys',
     ],
 
     /*
@@ -133,20 +132,31 @@ return [
 
     'views' => true,
 
-    /*
-    |--------------------------------------------------------------------------
-    | Passkeys
-    |--------------------------------------------------------------------------
-    |
-    | These settings configure Fortify's passkey (WebAuthn) support.
-    |
-    */
-
-    'passkeys' => [
-        'relying_party_id' => parse_url(config('app.url'), PHP_URL_HOST),
-        'allowed_origins' => [config('app.url')],
-        'user_handle_secret' => env('PASSKEYS_USER_HANDLE_SECRET', config('app.key')),
-        'timeout' => 60000,
+    'paths' => [
+        'login' => '/ingresar',
+        'logout' => '/salir',
+        'password' => [
+            'request' => '/olvide-mi-contrasena',
+            'email' => '/olvide-mi-contrasena',
+            'reset' => '/cambiar-contrasena/{token}',
+            'update' => '/cambiar-contrasena',
+            'confirm' => '/confirmar-contrasena',
+            'confirmation' => '/confirmar-contrasena/estado',
+        ],
+        'verification' => [
+            'notice' => '/verificar-correo',
+            'verify' => '/verificar-correo/{id}/{hash}',
+            'send' => '/verificar-correo',
+        ],
+        'two-factor' => [
+            'login' => '/segundo-paso',
+            'enable' => '/mi-cuenta/doble-factor',
+            'confirm' => '/mi-cuenta/doble-factor/confirmar',
+            'disable' => '/mi-cuenta/doble-factor',
+            'qr-code' => '/mi-cuenta/doble-factor/qr',
+            'secret-key' => '/mi-cuenta/doble-factor/clave',
+            'recovery-codes' => '/mi-cuenta/doble-factor/codigos',
+        ],
     ],
 
     /*
@@ -161,16 +171,12 @@ return [
     */
 
     'features' => [
-        Features::registration(),
         Features::resetPasswords(),
         Features::emailVerification(),
         Features::twoFactorAuthentication([
             'confirm' => true,
             'confirmPassword' => true,
             // 'window' => 0
-        ]),
-        Features::passkeys([
-            'confirmPassword' => true,
         ]),
     ],
 

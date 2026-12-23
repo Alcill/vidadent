@@ -2,6 +2,7 @@
 
 use Illuminate\Database\Migrations\Migration;
 use Illuminate\Database\Schema\Blueprint;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
@@ -14,12 +15,20 @@ return new class extends Migration
         Schema::create('users', function (Blueprint $table) {
             $table->id();
             $table->string('name');
-            $table->string('email')->unique();
+            $table->string('email');
             $table->timestamp('email_verified_at')->nullable();
-            $table->string('password');
+            $table->string('correo_pendiente')->nullable();
+            $table->string('password')->nullable();
+            $table->enum('rol', ['paciente', 'odontologo', 'administrador']);
+            $table->string('google_id')->nullable()->unique();
+            $table->timestamp('suspendida_en')->nullable();
+            $table->unsignedInteger('sesiones_version')->default(1);
             $table->rememberToken();
             $table->timestamps();
         });
+
+        DB::statement('create unique index users_email_unique on users (lower(email))');
+        DB::statement("alter table users add constraint users_google_solo_pacientes check (google_id is null or rol = 'paciente')");
 
         Schema::create('password_reset_tokens', function (Blueprint $table) {
             $table->string('email')->primary();

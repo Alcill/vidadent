@@ -2,99 +2,87 @@
 
 namespace App\Providers;
 
-use App\Actions\Fortify\CreateNewUser;
 use App\Actions\Fortify\ResetUserPassword;
+use App\Actions\Fortify\VerificarCredenciales;
+use App\Http\Controllers\Cuentas\GoogleController;
+use App\Http\Responses\EnlaceDeClaveEnviado;
+use App\Models\User;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
-use Illuminate\Validation\Rules\Password;
 use Inertia\Inertia;
-use Laravel\Fortify\Features;
+use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
+use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Fortify;
 
 class FortifyServiceProvider extends ServiceProvider
 {
-    /**
-     * Register any application services.
-     */
-    public function register(): void
-    {
-        //
-    }
-
-    /**
-     * Bootstrap any application services.
-     */
     public function boot(): void
     {
-        $this->configureActions();
-        $this->configureViews();
-        $this->configureRateLimiting();
-    }
-
-    /**
-     * Configure Fortify actions.
-     */
-    private function configureActions(): void
-    {
         Fortify::resetUserPasswordsUsing(ResetUserPassword::class);
-        Fortify::createUsersUsing(CreateNewUser::class);
+        Fortify::authenticateUsing(fn (Request $request) => app(VerificarCredenciales::class)($request));
+
+        $this->app->bind(FailedPasswordResetLinkRequestResponse::class, EnlaceDeClaveEnviado::class);
+        $this->app->bind(SuccessfulPasswordResetLinkRequestResponse::class, EnlaceDeClaveEnviado::class);
+
+        $this->configurarPantallas();
+        $this->configurarLimites();
     }
 
-    /**
-     * Configure Fortify views.
-     */
-    private function configureViews(): void
+    private function configurarPantallas(): void
     {
-        Fortify::loginView(fn (Request $request) => Inertia::render('auth/login', [
-            'canResetPassword' => Features::enabled(Features::resetPasswords()),
-            'status' => $request->session()->get('status'),
-        ]));
+        Fortify::loginView(fn () => Inertia::render('ingresar', ['conGoogle' => GoogleController::disponible()]));
+        Fortify::requestPasswordResetLinkView(fn () => Inertia::render('olvide-contrasena'));
+        Fortify::resetPasswordView(function (Request $request) {
+            $email = $request->string('email')->lower()->value();
 
-        Fortify::resetPasswordView(fn (Request $request) => Inertia::render('auth/reset-password', [
-            'email' => $request->email,
-            'token' => $request->route('token'),
-            'passwordRules' => Password::defaults()->toPasswordRulesString(),
-        ]));
+            return Inertia::render('cambiar-contrasena', ['email' => $email, 'token' => $request->route('token')]);
+        });
+        Fortify::verifyEmailView(fn (Request $request) => Inertia::render('verificar-correo', ['email' => $request->user()?->email]));
+        Fortify::twoFactorChallengeView(fn () => Inertia::render('segundo-paso'));
+        Fortify::confirmPasswordView(function (Request $request) {
+            /** @var User $user */
+            $user = $request->user();
 
-        Fortify::requestPasswordResetLinkView(fn (Request $request) => Inertia::render('auth/forgot-password', [
-            'status' => $request->session()->get('status'),
-        ]));
-
-        Fortify::verifyEmailView(fn (Request $request) => Inertia::render('auth/verify-email', [
-            'status' => $request->session()->get('status'),
-        ]));
-
-        Fortify::registerView(fn () => Inertia::render('auth/register', [
-            'passwordRules' => Password::defaults()->toPasswordRulesString(),
-        ]));
-
-        Fortify::twoFactorChallengeView(fn () => Inertia::render('auth/two-factor-challenge'));
-
-        Fortify::confirmPasswordView(fn () => Inertia::render('auth/confirm-password'));
+            return $user->tieneClave()
+                ? Inertia::render('confirmar-contrasena')
+                : to_route('mi-cuenta')->with('error', 'Primero crea una contraseña.');
+        });
     }
 
-    /**
-     * Configure rate limiting.
-     */
-    private function configureRateLimiting(): void
+    private function configurarLimites(): void
     {
-        RateLimiter::for('two-factor', function (Request $request) {
-            return Limit::perMinute(5)->by($request->session()->get('login.id'));
-        });
+        $avisar = fn (Request $request): RedirectResponse => back()->withErrors([
+            'email' => 'Demasiados intentos. Espera un minuto y vuelve a intentarlo.',
+        ]);
 
-        RateLimiter::for('login', function (Request $request) {
-            $throttleKey = Str::transliterate(Str::lower($request->input(Fortify::username())).'|'.$request->ip());
+        RateLimiter::for('login', fn (Request $request) => [
+            Limit::perMinute(5)
+                ->by(Str::transliterate($request->string('email')->lower()->value()).'|'.$request->ip())
+                ->response($avisar),
+            Limit::perMinute(30)->by('ip|'.$request->ip())->response($avisar),
+        ]);
 
-            return Limit::perMinute(5)->by($throttleKey);
-        });
+        RateLimiter::for('registro', fn (Request $request) => Limit::perMinute(10)
+            ->by((string) $request->ip())
+            ->response($avisar));
 
-        RateLimiter::for('passkeys', function (Request $request) {
-            return Limit::perMinute(10)->by(
-                ($request->input('credential.id') ?: $request->session()->getId()).'|'.$request->ip(),
-            );
-        });
+        RateLimiter::for('corregir-correo', fn (Request $request) => Limit::perMinute(5)
+            ->by((string) $request->user()?->id)
+            ->response($avisar));
+
+        RateLimiter::for('google', fn (Request $request) => Limit::perMinute(10)
+            ->by((string) $request->ip())
+            ->response(fn () => to_route('login')->with('error', 'Demasiados intentos. Espera un minuto y vuelve a intentarlo.')));
+
+        RateLimiter::for('two-factor', fn (Request $request) => Limit::perMinute(5)
+            ->by((string) $request->session()->get('login.id')));
+
+        RateLimiter::for('cuentas', fn (Request $request) => $request->routeIs('password.email', 'password.update')
+            ? Limit::perMinute(5)->by($request->ip().'|'.$request->route()?->getName())->response($avisar)
+            : Limit::none());
     }
 }

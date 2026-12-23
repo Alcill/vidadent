@@ -159,9 +159,11 @@ return [
     'uuid' => 'El campo :attribute debe ser un UUID válido.',
 
     'attributes' => [
+        'clave_actual' => 'contraseña actual',
         'current_password' => 'contraseña actual',
         'email' => 'correo',
-        'name' => 'nombre',
+        'nombre' => 'nombre',
+        'telefono' => 'teléfono',
         'password' => 'contraseña',
     ],
 

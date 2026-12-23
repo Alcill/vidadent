@@ -1,12 +1,17 @@
 <?php
 
-use App\Http\Middleware\HandleAppearance;
+use App\Http\Middleware\CuentaVigente;
+use App\Http\Middleware\ExigirDatosCompletos;
+use App\Http\Middleware\ExigirDobleFactor;
+use App\Http\Middleware\ExigirRol;
 use App\Http\Middleware\HandleInertiaRequests;
 use Illuminate\Foundation\Application;
 use Illuminate\Foundation\Configuration\Exceptions;
 use Illuminate\Foundation\Configuration\Middleware;
 use Illuminate\Http\Middleware\AddLinkHeadersForPreloadedAssets;
 use Illuminate\Http\Request;
+use Inertia\Inertia;
+use Symfony\Component\HttpFoundation\Response;
 
 return Application::configure(basePath: dirname(__DIR__))
     ->withRouting(
@@ -15,10 +20,16 @@ return Application::configure(basePath: dirname(__DIR__))
         health: '/up',
     )
     ->withMiddleware(function (Middleware $middleware): void {
-        $middleware->encryptCookies(except: ['appearance', 'sidebar_state']);
+        $middleware->redirectUsersTo('/inicio');
+
+        $middleware->alias([
+            'rol' => ExigirRol::class,
+            'doble-factor' => ExigirDobleFactor::class,
+            'datos-completos' => ExigirDatosCompletos::class,
+        ]);
 
         $middleware->web(append: [
-            HandleAppearance::class,
+            CuentaVigente::class,
             HandleInertiaRequests::class,
             AddLinkHeadersForPreloadedAssets::class,
         ]);
@@ -27,4 +38,23 @@ return Application::configure(basePath: dirname(__DIR__))
         $exceptions->shouldRenderJsonWhen(
             fn (Request $request) => $request->is('api/*') || $request->expectsJson(),
         );
+
+        $exceptions->respond(function (Response $response, Throwable $e, Request $request): Response {
+            $estado = $response->getStatusCode();
+
+            if ($estado === 419) {
+                return back()->with('error', 'La página caducó. Inténtalo otra vez.');
+            }
+
+            $conPagina = in_array($estado, [403, 404, 429, 503], true)
+                || ($estado === 500 && ! config('app.debug'));
+
+            if (! $conPagina || $request->expectsJson()) {
+                return $response;
+            }
+
+            return Inertia::render('error', ['estado' => $estado])
+                ->toResponse($request)
+                ->setStatusCode($estado);
+        });
     })->create();
