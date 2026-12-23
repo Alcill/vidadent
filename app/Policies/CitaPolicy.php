@@ -11,7 +11,14 @@ class CitaPolicy
 {
     public function cancel(User $user, Cita $cita): bool
     {
-        return $user->esPaciente() && $cita->paciente->user_id === $user->id;
+        return $user->esPaciente()
+            ? $cita->paciente->user_id === $user->id
+            : $this->gestionar($user, $cita);
+    }
+
+    public function gestionar(User $user, Cita $cita): bool
+    {
+        return $user->odontologo?->id === $cita->odontologo_id;
     }
 
     public function create(User $user, Paciente $paciente, Odontologo $odontologo): bool

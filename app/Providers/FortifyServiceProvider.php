@@ -6,6 +6,7 @@ use App\Actions\Fortify\ResetUserPassword;
 use App\Actions\Fortify\VerificarCredenciales;
 use App\Http\Controllers\Cuentas\GoogleController;
 use App\Http\Responses\EnlaceDeClaveEnviado;
+use App\Http\Responses\SesionCerrada;
 use App\Models\User;
 use App\Services\RegistroDeSeguridad;
 use Illuminate\Cache\RateLimiting\Limit;
@@ -16,6 +17,7 @@ use Illuminate\Support\ServiceProvider;
 use Illuminate\Support\Str;
 use Inertia\Inertia;
 use Laravel\Fortify\Contracts\FailedPasswordResetLinkRequestResponse;
+use Laravel\Fortify\Contracts\LogoutResponse;
 use Laravel\Fortify\Contracts\SuccessfulPasswordResetLinkRequestResponse;
 use Laravel\Fortify\Fortify;
 
@@ -28,6 +30,8 @@ class FortifyServiceProvider extends ServiceProvider
 
         $this->app->bind(FailedPasswordResetLinkRequestResponse::class, EnlaceDeClaveEnviado::class);
         $this->app->bind(SuccessfulPasswordResetLinkRequestResponse::class, EnlaceDeClaveEnviado::class);
+
+        $this->app->bind(LogoutResponse::class, SesionCerrada::class);
 
         $this->configurarPantallas();
         $this->configurarLimites();

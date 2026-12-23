@@ -15,7 +15,8 @@ use App\Models\Paciente;
 use App\Models\Servicio;
 use App\Models\User;
 use App\Services\Disponibilidad;
-use App\Support\CandadoDePersona;
+use App\Support\CandadosDeCita;
+use App\Support\ChoqueEnBase;
 use App\Support\Fecha;
 use Carbon\CarbonImmutable;
 use Carbon\CarbonInterface;
@@ -25,10 +26,6 @@ use Illuminate\Support\Facades\Gate;
 
 class ReservarCita
 {
-    private const CRUCE = '23P01';
-
-    private const BLOQUEO_MUTUO = '40P01';
-
     public function __construct(private Disponibilidad $disponibilidad) {}
 
     public function handle(Paciente $paciente, Odontologo $odontologo, Servicio $servicio, CarbonInterface $inicio, ?User $autor): Cita
@@ -46,16 +43,13 @@ class ReservarCita
                 attempts: 3,
             );
         } catch (QueryException $e) {
-            throw in_array($e->getCode(), [self::CRUCE, self::BLOQUEO_MUTUO], true) ? new HoraOcupada : $e;
+            throw ChoqueEnBase::es($e) ? new HoraOcupada : $e;
         }
     }
 
     private function reservar(Paciente $paciente, Odontologo $odontologo, Servicio $servicio, CarbonImmutable $inicio, ?User $autor, ModoReserva $modo): Cita
     {
-        CandadoDePersona::tomar($paciente);
-        $paciente = Paciente::whereKey($paciente->id)->lockForUpdate()->firstOrFail();
-        Odontologo::whereKey($odontologo->id)->sharedLock()->firstOrFail();
-        $servicio = Servicio::whereKey($servicio->id)->sharedLock()->firstOrFail();
+        [$paciente, $servicio] = CandadosDeCita::tomar($paciente, $odontologo->id, $servicio->id);
 
         if (! $servicio->activo) {
             throw new ReservaRechazada('Ese servicio ya no está disponible.');
@@ -102,13 +96,7 @@ class ReservarCita
             return;
         }
 
-        $ocupada = Cita::whereBelongsTo($odontologo)
-            ->where('estado', '<>', EstadoCita::Cancelada)
-            ->where('inicio', '<', $fin)
-            ->where('fin', '>', $inicio)
-            ->exists();
-
-        throw $ocupada ? new HoraOcupada : new ReservaRechazada('Esa hora no está disponible.');
+        throw Cita::ocupada($odontologo->id, $inicio, $fin)->exists() ? new HoraOcupada : new ReservaRechazada('Esa hora no está disponible.');
     }
 
     private function comprobarTope(Paciente $paciente): void

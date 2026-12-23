@@ -8,6 +8,7 @@ use App\Notifications\CodigoParaReservar;
 use Carbon\CarbonImmutable;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\RateLimiter;
 use Throwable;
 
 class CodigoDeReserva
@@ -16,6 +17,12 @@ class CodigoDeReserva
 
     public function enviar(string $sesion, string $correo): void
     {
+        if (RateLimiter::tooManyAttempts(self::claveDeEnvios($correo), config()->integer('vidadent.codigos_por_hora'))) {
+            $this->registro->anotarLimite('codigo-de-reserva', null, request()->ip(), TipoEvento::LimiteCodigos);
+
+            throw new CodigoRechazado('Ya enviamos varios códigos a ese correo. Espera una hora y vuelve a intentarlo.');
+        }
+
         $espera = now()->addSeconds(config()->integer('vidadent.codigo_segundos_reenvio'));
 
         if (! Cache::add(self::claveDeEspera($correo), $espera->getTimestamp(), $espera)) {
@@ -32,6 +39,8 @@ class CodigoDeReserva
 
             throw new CodigoRechazado('No pudimos enviar el código. Inténtalo otra vez.');
         }
+
+        RateLimiter::hit(self::claveDeEnvios($correo), 3600);
 
         $vence = now()->addMinutes(config()->integer('vidadent.codigo_minutos'));
         Cache::put(self::clave($sesion), [
@@ -116,6 +125,11 @@ class CodigoDeReserva
     private static function clave(string $sesion): string
     {
         return "codigo-reserva:{$sesion}";
+    }
+
+    private static function claveDeEnvios(string $correo): string
+    {
+        return 'codigos-enviados:'.hash('sha256', $correo);
     }
 
     private static function claveDeEspera(string $correo): string

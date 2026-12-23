@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\MomentoUtc;
 use Carbon\CarbonImmutable;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
 /**
  * @property int $id
@@ -20,6 +21,12 @@ class HistorialCita extends Model
     public $timestamps = false;
 
     protected $table = 'historial_citas';
+
+    /** @return BelongsTo<User, $this> */
+    public function user(): BelongsTo
+    {
+        return $this->belongsTo(User::class);
+    }
 
     /**
      * @return array<string, string>

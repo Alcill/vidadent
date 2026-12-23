@@ -27,12 +27,30 @@ class Disponibilidad
      */
     public function calcular(Odontologo $odontologo, Servicio $servicio, string $desde, string $hasta, ModoReserva $modo): array
     {
+        return $this->dias($odontologo, $servicio->activo ? $servicio->duracion_minutos : null, $desde, $hasta, $modo);
+    }
+
+    /**
+     * Con su duración, sin contarse ocupada.
+     *
+     * @return list<DiaDisponible>
+     */
+    public function paraMover(Cita $cita, string $desde, string $hasta): array
+    {
+        return $this->dias($cita->odontologo, $cita->minutos(), $desde, $hasta, ModoReserva::Odontologo, $cita->id);
+    }
+
+    /**
+     * @return list<DiaDisponible>
+     */
+    private function dias(Odontologo $odontologo, ?int $minutos, string $desde, string $hasta, ModoReserva $modo, ?int $sinContar = null): array
+    {
         $primero = Fecha::dia($desde);
         $ultimo = Fecha::dia($hasta);
         $horarios = $odontologo->horarios()->orderBy('desde')->get()->groupBy('dia');
         $bloqueos = $this->intervalos(Bloqueo::whereBelongsTo($odontologo), $primero, $ultimo->addDay());
         $citas = $this->intervalos(
-            Cita::whereBelongsTo($odontologo)->where('estado', '<>', EstadoCita::Cancelada),
+            Cita::whereBelongsTo($odontologo)->where('estado', '<>', EstadoCita::Cancelada)->whereKeyNot($sinContar ?? 0),
             $primero,
             $ultimo->addDay(),
         );
@@ -41,7 +59,7 @@ class Disponibilidad
 
         for ($dia = $primero; $dia <= $ultimo; $dia = $dia->addDay()) {
             $dias[] = $this->enRango($dia, $modo)
-                ? $this->resolver($dia, $horarios->get($dia->dayOfWeekIso, collect()), $bloqueos, $citas, $servicio)
+                ? $this->resolver($dia, $horarios->get($dia->dayOfWeekIso, collect()), $bloqueos, $citas, $minutos)
                 : new DiaDisponible($dia->toDateString(), EstadoDia::FueraDeRango);
         }
 
@@ -64,7 +82,7 @@ class Disponibilidad
      * @param  list<Intervalo>  $bloqueos
      * @param  list<Intervalo>  $citas
      */
-    private function resolver(CarbonImmutable $dia, Collection $horarios, array $bloqueos, array $citas, Servicio $servicio): DiaDisponible
+    private function resolver(CarbonImmutable $dia, Collection $horarios, array $bloqueos, array $citas, ?int $minutos): DiaDisponible
     {
         $delDia = [$dia->getTimestamp(), $dia->addDay()->getTimestamp()];
         $bloqueos = $this->queTocan($bloqueos, $delDia);
@@ -82,8 +100,8 @@ class Disponibilidad
             $atencion += $this->sumar($abiertos);
             $libre += $this->sumar($libres);
 
-            if ($servicio->activo) {
-                array_push($inicios, ...$this->inicios($tramo, $libres, $servicio->duracion_minutos));
+            if ($minutos !== null) {
+                array_push($inicios, ...$this->inicios($tramo, $libres, $minutos));
             }
         }
 

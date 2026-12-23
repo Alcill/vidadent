@@ -18,6 +18,7 @@ use Illuminate\Database\Eloquent\Relations\BelongsTo;
  * @property string $telefono
  * @property string|null $correo
  * @property CarbonInterface|null $acepta_mensajes_en
+ * @property-read User|null $user
  */
 #[Fillable(['nombre', 'telefono'])]
 class Paciente extends Model
@@ -45,6 +46,15 @@ class Paciente extends Model
             $this->correo !== null => self::whereNull('user_id')->where('correo', $this->correo),
             default => self::whereKey($this->id),
         };
+    }
+
+    public function correoComprobado(): ?string
+    {
+        $cuenta = $this->user;
+
+        return $cuenta === null
+            ? $this->correo
+            : ($cuenta->hasVerifiedEmail() ? $cuenta->email : null);
     }
 
     public function aceptarMensajes(bool $acepta): static

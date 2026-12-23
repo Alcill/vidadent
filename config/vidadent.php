@@ -20,6 +20,8 @@ return [
 
     'codigo_segundos_reenvio' => 60,
 
+    'codigos_por_hora' => 5,
+
     'telefono' => env('CONSULTORIO_TELEFONO'),
 
     'whatsapp' => env('CONSULTORIO_WHATSAPP'),

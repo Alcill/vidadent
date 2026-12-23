@@ -15,7 +15,7 @@ class CitaResource
         return [
             'id' => $cita->id,
             'servicio' => $cita->servicio->nombre,
-            'duracion' => (int) $cita->inicio->diffInMinutes($cita->fin),
+            'duracion' => $cita->minutos(),
             'paciente' => $cita->paciente->nombre,
             'dia' => Fecha::local($cita->inicio)->toDateString(),
             'hora' => Fecha::hora($cita->inicio),

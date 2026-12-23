@@ -21,7 +21,7 @@ class CitaPorEnlaceController extends Controller
         return Inertia::render('cita', [
             'cita' => CitaResource::desde($cita),
             'telefono' => $consultorio->contacto()['telefono'],
-            'cancelar' => URL::temporarySignedRoute('cita.cancelar', $cita->inicio, ['cita' => $cita->id]),
+            'cancelar' => URL::signedRoute('cita.cancelar', ['cita' => $cita->id]),
         ]);
     }
 

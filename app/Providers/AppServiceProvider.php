@@ -13,7 +13,6 @@ use Illuminate\Support\Facades\Date;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\RateLimiter;
 use Illuminate\Support\ServiceProvider;
-use Illuminate\Support\Str;
 
 class AppServiceProvider extends ServiceProvider
 {
@@ -22,6 +21,8 @@ class AppServiceProvider extends ServiceProvider
         Date::use(CarbonImmutable::class);
 
         $this->limitarCodigos();
+
+        RateLimiter::for('buscar-pacientes', fn (Request $request) => Limit::perMinute(60)->by((string) $request->user()?->id));
 
         DB::prohibitDestructiveCommands(app()->isProduction());
     }
@@ -41,22 +42,19 @@ class AppServiceProvider extends ServiceProvider
             return back()->withErrors([$campo => 'Demasiados intentos. Espera unos minutos y vuelve a intentarlo.']);
         };
 
-        $correo = function (Request $request): string {
-            $escrito = $request->input('correo');
+        RateLimiter::for('pedir-codigo', fn (Request $request) => Limit::perHour(30)
+            ->by('ip|'.$request->ip())
+            ->response($avisar));
 
-            return is_string($escrito)
-                ? Str::lower(trim($escrito))
-                : (string) app(ReservaEnCurso::class)->datos()?->correo;
-        };
+        RateLimiter::for('probar-codigo', function (Request $request) use ($avisar): array {
+            $limites = [Limit::perMinute(15)->by('ip|'.$request->ip())->response($avisar)];
+            $correo = app(ReservaEnCurso::class)->datos()?->correo;
 
-        RateLimiter::for('pedir-codigo', fn (Request $request) => [
-            Limit::perHour(30)->by('ip|'.$request->ip())->response($avisar),
-            Limit::perHour(5)->by('correo|'.$correo($request))->response($avisar),
-        ]);
+            if ($correo !== null) {
+                $limites[] = Limit::perHour(30)->by("correo|{$correo}")->response($avisar);
+            }
 
-        RateLimiter::for('probar-codigo', fn (Request $request) => [
-            Limit::perMinute(15)->by('ip|'.$request->ip())->response($avisar),
-            Limit::perHour(30)->by('correo|'.$correo($request))->response($avisar),
-        ]);
+            return $limites;
+        });
     }
 }

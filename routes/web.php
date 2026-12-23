@@ -9,8 +9,12 @@ use App\Http\Controllers\Cuentas\MiCuentaController;
 use App\Http\Controllers\Cuentas\RegistroController;
 use App\Http\Controllers\InicioController;
 use App\Http\Controllers\MisCitasController;
+use App\Http\Controllers\Odontologo\AgendaController;
 use App\Http\Controllers\Odontologo\BloqueoController;
+use App\Http\Controllers\Odontologo\CitaController;
 use App\Http\Controllers\Odontologo\HorarioController;
+use App\Http\Controllers\Odontologo\HorasLibresController;
+use App\Http\Controllers\Odontologo\PacienteController;
 use App\Http\Controllers\Odontologo\ServicioController;
 use App\Http\Controllers\PortadaController;
 use App\Http\Controllers\Reserva\CitaPorEnlaceController;
@@ -36,7 +40,7 @@ Route::middleware('listo-para-reservar')->group(function () {
     Route::get('reservar/lista', [ReservarController::class, 'lista'])->name('reservar.lista');
 });
 
-Route::middleware(['signed', 'throttle:30,1'])->group(function () {
+Route::middleware(['enlace-de-cita', 'throttle:30,1'])->group(function () {
     Route::get('cita/{cita}', [CitaPorEnlaceController::class, 'show'])->name('cita.ver');
     Route::post('cita/{cita}/cancelar', [CitaPorEnlaceController::class, 'cancelar'])->name('cita.cancelar');
 });
@@ -74,8 +78,21 @@ Route::middleware('auth')->group(function () {
                     ->whereNumber('cita')
                     ->name('mis-citas.cancelar');
             });
-            Route::inertia('agenda', 'agenda')->middleware('rol:odontologo')->name('agenda');
-            Route::middleware('rol:odontologo')->group(function () {
+            Route::middleware(['rol:odontologo', 'cache.headers:no_store'])->group(function () {
+                Route::get('agenda', [AgendaController::class, 'dia'])->name('agenda');
+                Route::get('agenda/semana', [AgendaController::class, 'semana'])->name('agenda.semana');
+                Route::get('agenda/horas', [HorasLibresController::class, 'paraAnotar'])->name('agenda.horas');
+                Route::post('agenda/pacientes', PacienteController::class)
+                    ->middleware('throttle:buscar-pacientes')
+                    ->name('agenda.pacientes');
+                Route::post('agenda/citas', [CitaController::class, 'store'])->name('agenda.citas.anotar');
+                Route::whereNumber('cita')->group(function () {
+                    Route::get('agenda/citas/{cita}/horas', [HorasLibresController::class, 'paraMover'])->name('agenda.citas.horas');
+                    Route::put('agenda/citas/{cita}/hora', [CitaController::class, 'mover'])->name('agenda.citas.mover');
+                    Route::post('agenda/citas/{cita}/cancelar', [CitaController::class, 'cancelar'])->name('agenda.citas.cancelar');
+                    Route::post('agenda/citas/{cita}/marcar', [CitaController::class, 'marcar'])->name('agenda.citas.marcar');
+                });
+
                 Route::get('horarios', [HorarioController::class, 'edit'])->name('horarios');
                 Route::put('horarios', [HorarioController::class, 'update'])->name('horarios.guardar');
                 Route::post('bloqueos', [BloqueoController::class, 'store'])->name('bloqueos.crear');

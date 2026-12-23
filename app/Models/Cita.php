@@ -5,6 +5,7 @@ namespace App\Models;
 use App\Casts\MomentoUtc;
 use App\Enums\EstadoCita;
 use Carbon\CarbonImmutable;
+use Carbon\CarbonInterface;
 use Database\Factories\CitaFactory;
 use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
@@ -25,6 +26,7 @@ use Illuminate\Database\Eloquent\Relations\HasMany;
  * @property-read Paciente $paciente
  * @property-read Odontologo $odontologo
  * @property-read Servicio $servicio
+ * @property-read User|null $creador
  */
 class Cita extends Model
 {
@@ -38,6 +40,26 @@ class Cita extends Model
     protected function pendientes(Builder $consulta): void
     {
         $consulta->where('estado', EstadoCita::Reservada)->where('inicio', '>', now());
+    }
+
+    /** @param  Builder<Cita>  $consulta */
+    #[Scope]
+    protected function ocupada(Builder $consulta, int $odontologo, CarbonInterface $inicio, CarbonInterface $fin): void
+    {
+        $consulta->where('odontologo_id', $odontologo)
+            ->where('estado', '<>', EstadoCita::Cancelada)
+            ->where('inicio', '<', $fin)
+            ->where('fin', '>', $inicio);
+    }
+
+    public function porEmpezar(): bool
+    {
+        return $this->estado === EstadoCita::Reservada && $this->inicio > now();
+    }
+
+    public function minutos(): int
+    {
+        return (int) $this->inicio->diffInMinutes($this->fin);
     }
 
     public function sePuedeCancelar(): bool
@@ -62,6 +84,12 @@ class Cita extends Model
     public function servicio(): BelongsTo
     {
         return $this->belongsTo(Servicio::class);
+    }
+
+    /** @return BelongsTo<User, $this> */
+    public function creador(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'creada_por');
     }
 
     /** @return HasMany<HistorialCita, $this> */

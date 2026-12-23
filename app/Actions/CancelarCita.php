@@ -27,7 +27,11 @@ class CancelarCita
                     : 'Esa cita ya no se puede cancelar.');
             }
 
-            if (! $cita->sePuedeCancelar()) {
+            if ($autor !== null && ! $autor->esPaciente()) {
+                if (! $cita->porEmpezar()) {
+                    throw new CancelacionRechazada('Esa cita ya empezó. Márcala como atendida o como no asistió.');
+                }
+            } elseif (! $cita->sePuedeCancelar()) {
                 $horas = config()->integer('vidadent.horas_para_cancelar');
 
                 throw new CancelacionRechazada("Faltan menos de {$horas} horas. Para cancelar, llama al consultorio.");

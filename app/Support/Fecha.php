@@ -36,6 +36,18 @@ class Fecha
         return self::local($momento)->settings(['locale' => 'es'])->isoFormat('dddd D [de] MMMM [de] YYYY');
     }
 
+    public static function diaCorto(CarbonInterface $momento): string
+    {
+        return self::local($momento)->settings(['locale' => 'es'])->isoFormat('dddd D [de] MMMM');
+    }
+
+    public static function minuto(CarbonInterface $momento): int
+    {
+        $local = self::local($momento);
+
+        return $local->hour * 60 + $local->minute;
+    }
+
     public static function hora(CarbonInterface $momento): string
     {
         return self::local($momento)->format('H:i');

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\CuentaVigente;
+use App\Http\Middleware\EnlaceDeCita;
 use App\Http\Middleware\ExigirDatosCompletos;
 use App\Http\Middleware\ExigirDobleFactor;
 use App\Http\Middleware\ExigirRol;
@@ -29,6 +30,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'rol' => ExigirRol::class,
             'doble-factor' => ExigirDobleFactor::class,
             'datos-completos' => ExigirDatosCompletos::class,
+            'enlace-de-cita' => EnlaceDeCita::class,
             'listo-para-reservar' => ListoParaReservar::class,
         ]);
 
