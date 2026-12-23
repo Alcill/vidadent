@@ -2,6 +2,7 @@
 
 use App\Actions\CancelarCita;
 use App\Actions\CrearBloqueo;
+use App\Actions\MoverCita;
 use App\Actions\ReservarCita;
 use App\Actions\ReservarSinCuenta;
 use App\Models\Bloqueo;
@@ -41,6 +42,7 @@ try {
     match ($datos['accion']) {
         'bloquear' => app(CrearBloqueo::class)->handle($odontologo, $inicio, $inicio->addHour(), null),
         'cancelar' => app(CancelarCita::class)->handle(Cita::findOrFail($datos['cita']), null),
+        'mover' => app(MoverCita::class)->handle(Cita::findOrFail($datos['cita']), $inicio, $odontologo->user),
         'sin-cuenta' => app(ReservarSinCuenta::class)->handle(
             new DatosDeInvitado($datos['nombre'], '+59100000000', $datos['correo']),
             $odontologo,

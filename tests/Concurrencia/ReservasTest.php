@@ -1,5 +1,6 @@
 <?php
 
+use App\Enums\EstadoCita;
 use App\Exceptions\CancelacionRechazada;
 use App\Exceptions\ChoqueConCitas;
 use App\Exceptions\HoraOcupada;
@@ -137,4 +138,45 @@ test('un bloqueo y una reserva a la vez no se pisan sin aviso', function () {
     expect($salidas[0])->toStartWith(Bloqueo::count() === 1 ? ReservaRechazada::class : ChoqueConCitas::class)
         ->and($salidas[1])->toBe('entró')
         ->and(Cita::count() + Bloqueo::count())->toBe(1);
+});
+
+test('mover y reservar a la vez la misma hora, entra una', function () {
+    $user = User::factory()->paciente()->create();
+    $cita = Cita::factory()->para($this->odontologo, $this->lunes->toDateString().' 15:00', 60)->create(['servicio_id' => $this->servicio->id]);
+    $inicio = $this->lunes->setTime(9, 0)->toIso8601String();
+
+    $salidas = aLaVez([pedido($user, $inicio), ['accion' => 'mover', 'cita' => $cita->id, 'inicio' => $inicio]]);
+
+    expect($salidas[0])->toStartWith(HoraOcupada::class)
+        ->and($salidas[1])->toBe('entró')
+        ->and(Cita::where('inicio', $this->lunes->setTime(9, 0)->utc())->count())->toBe(1);
+});
+
+test('mover y cancelar a la vez no se traban ni se contradicen', function () {
+    $cita = Cita::factory()->para($this->odontologo, $this->lunes->toDateString().' 15:00', 60)->create(['servicio_id' => $this->servicio->id]);
+
+    $salidas = aLaVez([
+        ['accion' => 'mover', 'cita' => $cita->id, 'inicio' => $this->lunes->setTime(9, 0)->toIso8601String()],
+        ['accion' => 'cancelar', 'cita' => $cita->id, 'inicio' => $cita->inicio->toIso8601String()],
+    ]);
+
+    $pasos = HistorialCita::orderBy('id')->pluck('accion')->all();
+    expect($cita->refresh()->estado)->toBe(EstadoCita::Cancelada)
+        ->and($pasos)->toBeIn([['cancelada'], ['movida', 'cancelada']])
+        ->and($salidas)->toBe($pasos === ['cancelada']
+            ? [ReservaRechazada::class.'|Esa cita ya estaba cancelada.', 'entró']
+            : ['entró', 'entró']);
+});
+
+test('dos citas que cambian de hora entre sí a la vez no se cruzan', function () {
+    $crear = fn (string $hora): Cita => Cita::factory()->para($this->odontologo, $this->lunes->toDateString().' '.$hora, 60)->create(['servicio_id' => $this->servicio->id]);
+    [$una, $otra] = [$crear('09:00'), $crear('15:00')];
+    $destino = $this->lunes->setTime(17, 0)->toIso8601String();
+
+    $salidas = aLaVez([
+        ['accion' => 'mover', 'cita' => $una->id, 'inicio' => $destino],
+        ['accion' => 'mover', 'cita' => $otra->id, 'inicio' => $destino],
+    ]);
+
+    expect($salidas[0])->toStartWith(HoraOcupada::class)->and($salidas[1])->toBe('entró');
 });

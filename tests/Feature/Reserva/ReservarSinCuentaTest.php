@@ -215,6 +215,33 @@ test('no sirve para llenar de correos a otra persona', function () {
     expect(EventoSeguridad::where('tipo', TipoEvento::LimiteCodigos)->exists())->toBeTrue();
 });
 
+test('los formularios con errores no gastan códigos', function () {
+    foreach (range(1, 12) as $vez) {
+        $this->post(route('reservar.datos', $this->eleccion), $vez % 2 === 0 ? [] : datosDeInvitado(['telefono' => '1']))
+            ->assertSessionHasErrors('telefono');
+    }
+
+    foreach (range(1, 5) as $vez) {
+        $this->flushSession();
+        $this->post(route('reservar.datos', $this->eleccion), datosDeInvitado())->assertSessionHasNoErrors();
+        $this->travel(61)->seconds();
+    }
+
+    Notification::assertSentOnDemandTimes(CodigoParaReservar::class, 5);
+    $this->flushSession();
+    $this->post(route('reservar.datos', $this->eleccion), datosDeInvitado())->assertSessionHasErrors('codigo');
+    $this->post(route('reservar.datos', $this->eleccion), datosDeInvitado(['correo' => 'otra@example.com']))->assertSessionHasNoErrors();
+});
+
+test('por conexión hay un límite que cuenta todo', function () {
+    foreach (range(1, 30) as $vez) {
+        $this->post(route('reservar.datos', $this->eleccion), []);
+    }
+
+    $this->post(route('reservar.datos', $this->eleccion), datosDeInvitado())->assertSessionHasErrors();
+    Notification::assertNothingSent();
+});
+
 test('la respuesta es igual exista o no una cuenta', function () {
     User::factory()->paciente()->create(['email' => 'activa@example.com']);
     User::factory()->paciente()->suspendida()->create(['email' => 'suspendida@example.com']);

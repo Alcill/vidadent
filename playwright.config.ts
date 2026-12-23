@@ -2,6 +2,17 @@ import { defineConfig, devices } from '@playwright/test';
 
 const direccion = 'http://localhost:8100';
 
+export const ambiente = {
+    APP_ENV: 'recorridos',
+    APP_URL: direccion,
+    CONSULTORIO_TELEFONO: '',
+    CONSULTORIO_WHATSAPP: '',
+    CONSULTORIO_DIRECCION: '',
+    DB_DATABASE: 'vidadent_recorridos',
+    REDIS_DB: '12',
+    REDIS_CACHE_DB: '13',
+};
+
 export default defineConfig({
     testDir: 'tests/recorridos',
     workers: 1,
@@ -19,12 +30,6 @@ export default defineConfig({
             'php artisan migrate --force && php artisan migrate:fresh --force && php artisan tinker --execute="require base_path(\'tests/recorridos/preparar.php\');" && php artisan serve --no-reload --host=127.0.0.1 --port=8100',
         url: `${direccion}/up`,
         timeout: 60_000,
-        env: {
-            APP_ENV: 'recorridos',
-            APP_URL: direccion,
-            DB_DATABASE: 'vidadent_recorridos',
-            REDIS_DB: '12',
-            REDIS_CACHE_DB: '13',
-        },
+        env: ambiente,
     },
 });

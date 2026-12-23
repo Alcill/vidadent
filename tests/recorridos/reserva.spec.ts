@@ -1,34 +1,6 @@
 import { expect, test } from '@playwright/test';
-import type { APIRequestContext, Page } from '@playwright/test';
-
-const correo = 'http://correo:8025/api/v1';
-
-async function textoDelCorreo(
-    request: APIRequestContext,
-    email: string,
-    asunto: string,
-): Promise<string> {
-    const consulta = encodeURIComponent(`to:"${email}" subject:"${asunto}"`);
-    let id = '';
-
-    await expect
-        .poll(async () => {
-            const respuesta = await request.get(
-                `${correo}/search?query=${consulta}`,
-            );
-            const { messages } = (await respuesta.json()) as {
-                messages: { ID: string }[];
-            };
-            id = messages[0]?.ID ?? '';
-
-            return id;
-        })
-        .not.toBe('');
-
-    const mensaje = await request.get(`${correo}/message/${id}`);
-
-    return ((await mensaje.json()) as { Text: string }).Text;
-}
+import type { Page } from '@playwright/test';
+import { textoDelCorreo } from './correos';
 
 async function elegir(page: Page, servicio: RegExp): Promise<void> {
     await page.getByRole('link', { name: servicio }).click();

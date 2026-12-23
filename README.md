@@ -2,7 +2,7 @@
 
 Sistema de citas para un consultorio dental. El paciente reserva solo y el odontólogo ve su agenda ordenada.
 
-Estado actual, cuentas, servicios, horarios y bloqueos. Las citas ya tienen su lógica, todavía sin pantalla.
+Estado actual, cuentas, reserva con y sin cuenta, y la agenda del odontólogo con sus horarios, bloqueos y servicios.
 
 ## Stack
 
@@ -84,11 +84,19 @@ Los pacientes reservan en `/reservar`, con cuenta o sin ella. Sin cuenta, el cor
 
 El teléfono, el WhatsApp y la dirección del consultorio se cargan en `.env`, en `CONSULTORIO_TELEFONO`, `CONSULTORIO_WHATSAPP` y `CONSULTORIO_DIRECCION`. El WhatsApp lleva el código de país. Lo que quede vacío no se muestra.
 
-Para llenar la agenda con pacientes y citas inventados, solo en local:
+## Agenda
 
-```bash
+El odontólogo ve su día en `/agenda` y su semana en `/agenda/semana`. Ahí anota, mueve, cancela y marca la asistencia. La agenda se actualiza sola cada 30 segundos.
+
+Al mover o cancelar, el paciente recibe un correo si tiene uno comprobado. Si no, la pantalla ofrece el mensaje para WhatsApp.
+
+Para llenar la agenda con pacientes y citas inventados, solo en local.
+
+```sh
 docker compose exec app php artisan vidadent:datos-demo
 ```
+
+Llena los 7 días anteriores, hoy y los 60 siguientes. Se puede repetir, completa solo los días que faltan.
 
 ## Eventos de seguridad
 
