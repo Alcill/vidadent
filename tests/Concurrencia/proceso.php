@@ -20,7 +20,7 @@ require __DIR__.'/../../vendor/autoload.php';
 $app = require __DIR__.'/../../bootstrap/app.php';
 $app->make(Kernel::class)->bootstrap();
 
-/** @var array{accion: string, numero: int, encuentro: string, paciente?: int, autor?: int, odontologo: int, servicio?: int, cita?: int, nombre?: string, correo?: string, inicio: string} $datos */
+/** @var array{accion: string, numero: int, encuentro: string, paciente?: int, autor?: int, odontologo: int, servicio?: int, cita?: int, nombre?: string, inicio: string} $datos */
 $datos = json_decode($argv[1], true, flags: JSON_THROW_ON_ERROR);
 
 $esperar = function () use ($datos): void {
@@ -44,7 +44,7 @@ try {
         'cancelar' => app(CancelarCita::class)->handle(Cita::findOrFail($datos['cita']), null),
         'mover' => app(MoverCita::class)->handle(Cita::findOrFail($datos['cita']), $inicio, $odontologo->user),
         'sin-cuenta' => app(ReservarSinCuenta::class)->handle(
-            new DatosDeInvitado($datos['nombre'], '+59100000000', $datos['correo']),
+            new DatosDeInvitado($datos['nombre'], '+59100000000'),
             $odontologo,
             Servicio::findOrFail($datos['servicio']),
             $inicio,

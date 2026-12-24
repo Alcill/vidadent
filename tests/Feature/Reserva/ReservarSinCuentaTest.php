@@ -8,12 +8,9 @@ use App\Models\HistorialCita;
 use App\Models\Paciente;
 use App\Models\Servicio;
 use App\Models\User;
-use App\Notifications\CitaConfirmada;
-use App\Notifications\CodigoParaReservar;
-use App\Services\CodigoDeReserva;
-use Illuminate\Support\Facades\Cache;
-use Illuminate\Support\Facades\Log;
+use App\Services\AvisosDeCita;
 use Illuminate\Support\Facades\Notification;
+use Illuminate\Support\Facades\Route;
 use Inertia\Testing\AssertableInertia as Pagina;
 
 beforeEach(function () {
@@ -24,370 +21,228 @@ beforeEach(function () {
     Notification::fake();
 });
 
-function datosDeInvitado(array $cambios = []): array
+function agendar(array $datos = [], array $eleccion = [])
 {
-    return ['nombre' => 'Persona de Prueba', 'telefono' => '00000001', 'correo' => 'persona@example.com', ...$cambios];
+    return test()->post(route('reservar.confirmar', [...test()->eleccion, ...$eleccion]), [
+        'nombre' => 'Persona de Prueba',
+        'celular' => '00000001',
+        ...$datos,
+    ]);
 }
 
-function pedirCodigo(array $cambios = []): string
-{
-    test()->post(route('reservar.datos', test()->eleccion), datosDeInvitado($cambios))
-        ->assertSessionHasNoErrors()
-        ->assertRedirect(route('reservar', [...test()->eleccion, 'paso' => 'codigo']));
-
-    return ultimoCodigo();
-}
-
-function ultimoCodigo(): string
-{
-    $codigo = '';
-    Notification::assertSentOnDemand(CodigoParaReservar::class, function (CodigoParaReservar $aviso) use (&$codigo): bool {
-        $codigo = $aviso->codigo;
-
-        return true;
-    });
-
-    return $codigo;
-}
-
-function probarCodigo(string $codigo)
-{
-    return test()->from(route('reservar', [...test()->eleccion, 'paso' => 'codigo']))
-        ->post(route('reservar.codigo', test()->eleccion), ['codigo' => $codigo]);
-}
-
-function otroCodigo(string $codigo): string
-{
-    return $codigo === '111111' ? '222222' : '111111';
-}
-
-test('la reserva completa sin cuenta', function () {
-    $codigo = pedirCodigo(['correo' => ' Persona@Example.com ', 'nombre' => ' Persona  de Prueba ']);
-
-    expect($codigo)->toMatch('/^\d{6}$/')->and(Paciente::count())->toBe(0);
-
-    probarCodigo($codigo)->assertRedirect(route('reservar.lista'));
+test('se agenda con nombre y celular, sin correos', function () {
+    agendar(['nombre' => ' Persona  de Prueba ', 'celular' => '0000 0001'])->assertRedirect(route('reservar.lista'));
 
     $cita = Cita::sole();
     expect($cita->creada_por)->toBeNull()
         ->and($cita->inicio->equalTo(enBolivia('2027-03-08 09:00')))->toBeTrue()
-        ->and($cita->estado)->toBe(EstadoCita::Reservada)
-        ->and($cita->paciente->only(['nombre', 'telefono', 'correo', 'user_id']))->toBe([
+        ->and($cita->paciente->only(['nombre', 'telefono', 'correo', 'user_id', 'permiso_mensajes_en']))->toBe([
             'nombre' => 'Persona de Prueba',
             'telefono' => '+59100000001',
-            'correo' => 'persona@example.com',
+            'correo' => null,
             'user_id' => null,
+            'permiso_mensajes_en' => null,
         ])
         ->and(HistorialCita::sole()->user_id)->toBeNull();
-
-    Notification::assertSentOnDemand(
-        CitaConfirmada::class,
-        fn ($aviso, $canales, $destino) => $destino->routes['mail'] === 'persona@example.com',
-    );
-
-    $this->get(route('reservar.lista'))->assertInertia(fn (Pagina $pagina) => $pagina
-        ->component('reserva-lista')
-        ->where('cita.servicio', 'Limpieza')
-        ->where('cita.hora', '09:00')
-        ->where('tieneCuenta', false)
-        ->where('datos.correo', 'persona@example.com')
-        ->where('whatsapp', null));
-});
-
-test('los datos personales no van en la dirección', function () {
-    $respuesta = $this->post(route('reservar.datos', $this->eleccion), datosDeInvitado());
-
-    expect(urldecode($respuesta->headers->get('Location')))
-        ->not->toContain('persona@example.com')
-        ->not->toContain('Persona')
-        ->not->toContain('00000001');
-});
-
-test('el código se guarda resumido', function () {
-    $codigo = pedirCodigo();
-    $guardado = Cache::get('codigo-reserva:'.session('reserva.token'));
-
-    expect(json_encode($guardado))->not->toContain($codigo)
-        ->and($guardado['intentos'])->toBe(0);
-});
-
-test('un código equivocado resta intentos y el quinto lo anula', function () {
-    $codigo = pedirCodigo();
-    $malo = otroCodigo($codigo);
-
-    foreach ([4, 3, 2] as $quedan) {
-        probarCodigo($malo)->assertSessionHasErrors(['codigo' => "Ese código no es. Te quedan {$quedan} intentos."]);
-    }
-
-    probarCodigo($malo)->assertSessionHasErrors(['codigo' => 'Ese código no es. Te queda 1 intento.']);
-    probarCodigo($malo)->assertSessionHasErrors(['codigo' => 'Ese código no es, y ya no quedan intentos. Pide uno nuevo.']);
-    probarCodigo($codigo)->assertSessionHasErrors(['codigo' => 'Ese código ya no sirve. Pide uno nuevo.']);
-
-    $evento = EventoSeguridad::sole();
-    expect(Cita::count())->toBe(0)
-        ->and($evento->tipo)->toBe(TipoEvento::LimiteCodigos)
-        ->and(json_encode($evento->getAttributes()))->not->toContain('example.com');
-});
-
-test('los intentos no alargan la vida del código', function () {
-    $codigo = pedirCodigo();
-    $this->travel(9)->minutes();
-    probarCodigo(otroCodigo($codigo));
-    $this->travel(61)->seconds();
-
-    probarCodigo($codigo)->assertSessionHasErrors(['codigo' => 'Ese código ya no sirve. Pide uno nuevo.']);
-});
-
-test('un código vence a los 10 minutos', function (int $segundos, int $citas) {
-    $codigo = pedirCodigo();
-    $this->travel($segundos)->seconds();
-    probarCodigo($codigo);
-
-    expect(Cita::count())->toBe($citas);
-})->with([[599, 1], [601, 0]]);
-
-test('un código sirve una sola vez', function () {
-    $codigo = pedirCodigo();
-    $token = session('reserva.token');
-    probarCodigo($codigo);
-
-    expect(fn () => app(CodigoDeReserva::class)->comprobar($token, 'persona@example.com', $codigo))
-        ->toThrow('Ese código ya no sirve. Pide uno nuevo.');
-});
-
-test('el código de otra sesión no sirve', function () {
-    $codigo = pedirCodigo();
-    $this->flushSession();
-    $this->withSession(['reserva' => ['token' => str_repeat('x', 40), 'datos' => datosDeInvitado(['telefono' => '+59100000001'])]]);
-
-    probarCodigo($codigo)->assertSessionHasErrors('codigo');
-    expect(Cita::count())->toBe(0);
-});
-
-test('cambiar el correo anula el código', function () {
-    $codigo = pedirCodigo();
-    pedirCodigo(['correo' => 'otra@example.com']);
-    $nuevo = Cache::get('codigo-reserva:'.session('reserva.token'));
-
-    expect($nuevo['correo'])->toBe('otra@example.com');
-
-    if ($nuevo['huella'] !== hash_hmac('sha256', session('reserva.token')."|otra@example.com|{$codigo}", config('app.key'))) {
-        probarCodigo($codigo)->assertSessionHasErrors('codigo');
-        expect(Cita::count())->toBe(0);
-    }
-});
-
-test('un correo comprobado no vale para otro correo', function () {
-    $codigo = pedirCodigo();
-    $this->eleccion['hora'] = '03:00';
-    probarCodigo($codigo);
-    $this->eleccion['hora'] = '09:00';
-
-    $this->post(route('reservar.datos', $this->eleccion), datosDeInvitado(['correo' => 'otra@example.com']));
-    $this->post(route('reservar.confirmar', $this->eleccion))->assertRedirect(route('reservar', $this->eleccion));
-
-    expect(Cita::count())->toBe(0);
-});
-
-test('reenviar pide esperar un minuto y anula el anterior', function () {
-    $primero = pedirCodigo();
-
-    $this->post(route('reservar.reenviar', $this->eleccion))->assertSessionHasErrors('codigo');
-    Notification::assertSentOnDemandTimes(CodigoParaReservar::class, 1);
-
-    $this->travel(61)->seconds();
-    $this->post(route('reservar.reenviar', $this->eleccion))->assertSessionHasNoErrors();
-    Notification::assertSentOnDemandTimes(CodigoParaReservar::class, 2);
-
-    if (ultimoCodigo() !== $primero) {
-        probarCodigo($primero)->assertSessionHasErrors('codigo');
-    }
-});
-
-test('no sirve para llenar de correos a otra persona', function () {
-    foreach (range(1, 8) as $vez) {
-        $this->flushSession();
-        $this->post(route('reservar.datos', $this->eleccion), datosDeInvitado());
-        $this->travel(61)->seconds();
-    }
-
-    Notification::assertSentOnDemandTimes(CodigoParaReservar::class, 5);
-    expect(EventoSeguridad::where('tipo', TipoEvento::LimiteCodigos)->exists())->toBeTrue();
-});
-
-test('los formularios con errores no gastan códigos', function () {
-    foreach (range(1, 12) as $vez) {
-        $this->post(route('reservar.datos', $this->eleccion), $vez % 2 === 0 ? [] : datosDeInvitado(['telefono' => '1']))
-            ->assertSessionHasErrors('telefono');
-    }
-
-    foreach (range(1, 5) as $vez) {
-        $this->flushSession();
-        $this->post(route('reservar.datos', $this->eleccion), datosDeInvitado())->assertSessionHasNoErrors();
-        $this->travel(61)->seconds();
-    }
-
-    Notification::assertSentOnDemandTimes(CodigoParaReservar::class, 5);
-    $this->flushSession();
-    $this->post(route('reservar.datos', $this->eleccion), datosDeInvitado())->assertSessionHasErrors('codigo');
-    $this->post(route('reservar.datos', $this->eleccion), datosDeInvitado(['correo' => 'otra@example.com']))->assertSessionHasNoErrors();
-});
-
-test('por conexión hay un límite que cuenta todo', function () {
-    foreach (range(1, 30) as $vez) {
-        $this->post(route('reservar.datos', $this->eleccion), []);
-    }
-
-    $this->post(route('reservar.datos', $this->eleccion), datosDeInvitado())->assertSessionHasErrors();
     Notification::assertNothingSent();
 });
 
-test('la respuesta es igual exista o no una cuenta', function () {
-    User::factory()->paciente()->create(['email' => 'activa@example.com']);
-    User::factory()->paciente()->suspendida()->create(['email' => 'suspendida@example.com']);
-    $respuestas = [];
+test('el WhatsApp lleva a la cita correcta y la firma protege el enlace', function () {
+    agendar(eleccion: ['hora' => '10:00']);
+    $this->flushSession();
+    agendar(['nombre' => 'Otra Persona']);
+    $cita = Cita::latest('id')->first();
 
-    foreach (['nadie@example.com', 'activa@example.com', 'suspendida@example.com', $this->odontologo->user->email] as $correo) {
-        $this->flushSession();
-        $envio = $this->post(route('reservar.datos', $this->eleccion), datosDeInvitado(['correo' => $correo]));
-        $props = $this->get($envio->headers->get('Location'))->inertiaProps();
-        $respuestas[] = [$envio->status(), $envio->headers->get('Location'), [...$props, 'correo' => null]];
-    }
+    $whatsapp = $this->get(route('reservar.lista'))->assertInertia(fn (Pagina $pagina) => $pagina
+        ->component('reserva-lista')
+        ->where('cita.id', $cita->id)
+        ->where('cita.paciente', 'Otra Persona')
+        ->where('cita.hora', '09:00'))->inertiaProps('whatsapp');
 
-    expect(array_unique($respuestas, SORT_REGULAR))->toHaveCount(1);
+    expect($whatsapp)->toStartWith('https://wa.me/59100000001?text=');
+    $texto = rawurldecode(explode('text=', $whatsapp)[1]);
+    expect($texto)->toContain('lunes 8 de marzo, a las 09:00')->toContain('Limpieza');
+
+    preg_match('#https?://\S+#', $texto, $enlace);
+    $this->flushSession();
+    $this->get($enlace[0])->assertOk()->assertInertia(fn (Pagina $pagina) => $pagina
+        ->component('cita')->where('cita.id', $cita->id)->where('cita.sePuedeCancelar', true));
+    $this->get($enlace[0].'0')->assertForbidden();
 });
 
-test('la hora ocupada justo antes vuelve a la hora y conserva lo demás', function () {
-    $codigo = pedirCodigo();
+test('el nombre y el celular no van en la dirección', function (array $eleccion) {
+    Cita::factory()->para($this->odontologo, '2027-03-08 11:00')->create();
+    $destino = urldecode((string) agendar(eleccion: $eleccion)->headers->get('Location'));
+
+    expect($destino)->not->toContain('Persona')->not->toContain('00000001');
+})->with([[[]], [['hora' => '11:00']]]);
+
+test('la hora ocupada propone otra y conserva los datos', function () {
     Cita::factory()->para($this->odontologo, '2027-03-08 09:00')->create();
-
     $sinHora = ['servicio' => $this->servicio->id, 'dia' => '2027-03-08'];
-    probarCodigo($codigo)
-        ->assertRedirect(route('reservar', $sinHora))
-        ->assertSessionHas('error', 'Esa hora se acaba de ocupar. Elige otra.');
 
-    $this->get(route('reservar', [...$sinHora, 'hora' => '10:00']))
-        ->assertInertia(fn (Pagina $pagina) => $pagina->where('paso', 'confirmar')->where('persona.nombre', 'Persona de Prueba'));
-    $this->post(route('reservar.confirmar', [...$sinHora, 'hora' => '10:00']))->assertRedirect(route('reservar.lista'));
+    agendar()->assertRedirect(route('reservar', $sinHora))->assertSessionHas('error', 'Esa hora se acaba de ocupar.');
 
-    expect(Cita::where('creada_por', null)->count())->toBe(1);
+    $this->get(route('reservar', $sinHora))->assertInertia(fn (Pagina $pagina) => $pagina
+        ->where('paso', 'hora')
+        ->where('eleccion.hora', '09:30')
+        ->where('datos', ['nombre' => 'Persona de Prueba', 'celular' => '00000001']));
 });
 
-test('reutiliza la ficha solo si coinciden correo y nombre', function (string $nombre, int $fichas) {
-    Paciente::factory()->create(['nombre' => 'Persona de Prueba', 'correo' => 'persona@example.com']);
-
-    probarCodigo(pedirCodigo(['nombre' => $nombre]));
-
-    expect(Cita::count())->toBe(1)->and(Paciente::count())->toBe($fichas);
-})->with([['persona DE prueba', 1], ['Otra Persona', 2]]);
-
-test('una ficha con el mismo teléfono y otro correo no se reutiliza', function () {
-    Paciente::factory()->create(['nombre' => 'Persona de Prueba', 'telefono' => '+59100000001']);
-
-    probarCodigo(pedirCodigo());
-
-    expect(Paciente::count())->toBe(2);
-});
-
-test('el tope cuenta todas las fichas del correo', function () {
-    foreach (['Persona Uno' => '10:00', 'Persona Dos' => '11:00'] as $nombre => $hora) {
-        Cita::factory()->para($this->odontologo, "2027-03-08 {$hora}")->create([
-            'paciente_id' => Paciente::factory()->create(['nombre' => $nombre, 'correo' => 'persona@example.com'])->id,
-        ]);
-    }
-
-    probarCodigo(pedirCodigo())
-        ->assertSessionHas('error', 'Ya tienes 2 citas pendientes. Cancela una para reservar otra.');
-
-    expect(Cita::count())->toBe(2);
-});
-
-test('si el correo es de una cuenta activa la cita va a esa cuenta', function (string $nombre, int $fichas) {
-    $user = User::factory()->paciente()->create(['email' => 'persona@example.com', 'name' => 'Persona de Prueba']);
-
-    probarCodigo(pedirCodigo(['nombre' => $nombre]));
-
-    expect(Cita::sole()->paciente->user_id)->toBe($user->id)
-        ->and($user->pacientes()->count())->toBe($fichas)
-        ->and($user->titular->telefono)->toBe('+59100000000');
-
-    $this->get(route('reservar.lista'))->assertInertia(fn (Pagina $pagina) => $pagina
-        ->where('tieneCuenta', true)
-        ->where('datos', null));
-})->with([['Persona de Prueba', 1], ['Hija de Prueba', 2]]);
-
-test('si el correo es de una cuenta suspendida no reserva', function () {
-    User::factory()->paciente()->suspendida()->create(['email' => 'persona@example.com']);
-
-    probarCodigo(pedirCodigo())
-        ->assertSessionHas('error', 'No podemos reservar con ese correo. Comunícate con el consultorio.');
-
-    expect(Cita::count())->toBe(0);
-});
-
-test('si el correo es del personal queda como ficha sin cuenta', function () {
-    probarCodigo(pedirCodigo(['correo' => $this->odontologo->user->email]));
-
-    expect(Cita::sole()->paciente->user_id)->toBeNull()
-        ->and($this->odontologo->user->pacientes()->count())->toBe(0);
-});
-
-test('si falla el correo de confirmación la cita queda', function () {
-    $codigo = pedirCodigo();
-    Notification::swap(new class
-    {
-        public function __call(string $metodo, array $argumentos): never
-        {
-            throw new RuntimeException('correo caído');
-        }
-    });
-    Log::shouldReceive('error')->once();
-
-    probarCodigo($codigo)->assertRedirect(route('reservar.lista'));
+test('tocar dos veces crea una sola cita', function () {
+    agendar()->assertRedirect(route('reservar.lista'));
+    agendar()->assertRedirect(route('reservar.lista'));
 
     expect(Cita::count())->toBe(1);
 });
 
-test('si falla el correo del código lo dice y se puede repetir', function () {
-    Notification::swap(new class
-    {
-        public function __call(string $metodo, array $argumentos): never
-        {
-            throw new RuntimeException('correo caído');
-        }
-    });
-    Log::shouldReceive('error')->twice();
+test('el tope es por celular aunque se escriba distinto', function (string $celular) {
+    agendar(eleccion: ['hora' => '10:00']);
+    agendar(['nombre' => 'Hija de Prueba'], ['hora' => '11:00']);
 
-    foreach (range(1, 2) as $vez) {
-        $this->post(route('reservar.datos', $this->eleccion), datosDeInvitado())
-            ->assertSessionHasErrors(['codigo' => 'No pudimos enviar el código. Inténtalo otra vez.']);
-    }
+    agendar(['nombre' => 'Hijo de Prueba', 'celular' => $celular])
+        ->assertRedirect(route('reservar', $this->eleccion))
+        ->assertSessionHasErrors(['tope' => 'Ese celular ya tiene 2 citas. Escríbenos por WhatsApp.']);
+
+    expect(Cita::count())->toBe(2)->and(Paciente::count())->toBe(2);
+})->with(['00000001', '0000-0001', '+591 0000 0001', '00591 00000001', '(591) 00000001']);
+
+test('una cita cancelada deja lugar para otra', function () {
+    agendar(eleccion: ['hora' => '10:00']);
+    agendar(eleccion: ['hora' => '11:00']);
+    Cita::query()->limit(1)->update(['estado' => EstadoCita::Cancelada]);
+
+    agendar()->assertRedirect(route('reservar.lista'));
 });
 
-test('no se reserva sin comprobar el correo', function () {
-    $this->post(route('reservar.confirmar', $this->eleccion))->assertRedirect();
-    pedirCodigo();
-    $this->post(route('reservar.confirmar', $this->eleccion))->assertRedirect();
-    $this->post(route('reservar.codigo', $this->eleccion), ['codigo' => 'abc'])->assertSessionHasErrors('codigo');
+test('la ficha se reutiliza solo si coinciden celular y nombre', function (string $nombre, int $fichas) {
+    $ficha = Paciente::factory()->create(['nombre' => 'Persona de Prueba', 'telefono' => '+59100000001', 'correo' => 'persona@example.com']);
+    $antes = $ficha->refresh()->getAttributes();
+
+    agendar(['nombre' => $nombre]);
+
+    expect(Cita::count())->toBe(1)
+        ->and(Paciente::count())->toBe($fichas)
+        ->and($ficha->refresh()->getAttributes())->toBe($antes);
+})->with([['persona DE prueba', 1], ['Otra Persona', 2]]);
+
+test('el celular de una cuenta no une, no cambia y no revela nada', function () {
+    $user = User::factory()->paciente()->create(['name' => 'Persona de Prueba']);
+    $user->titular->update(['telefono' => '+59100000001']);
+    $antes = $user->titular->refresh()->getAttributes();
+
+    foreach (['09:00', '10:00'] as $hora) {
+        Cita::factory()->para($this->odontologo, "2027-03-09 {$hora}")->create(['paciente_id' => $user->titular->id]);
+    }
+
+    agendar()->assertRedirect(route('reservar.lista'));
+    $conCuenta = $this->get(route('reservar.lista'))->inertiaProps();
+    $cita = Cita::whereNull('creada_por')->sole();
+
+    expect($cita->paciente->user_id)->toBeNull()
+        ->and($cita->paciente_id)->not->toBe($user->titular->id)
+        ->and($user->titular->refresh()->getAttributes())->toBe($antes);
+
+    $this->flushSession();
+    agendar(['celular' => '00000002'], ['hora' => '10:00']);
+    $sinCuenta = $this->get(route('reservar.lista'))->inertiaProps();
+
+    expect(array_keys($conCuenta))->toBe(array_keys($sinCuenta))
+        ->and(array_keys($conCuenta['cita']))->toBe(array_keys($sinCuenta['cita']));
+});
+
+test('por conexión entran 10 reservas por hora', function () {
+    config(['vidadent.whatsapp' => '00000000']);
+    $horas = ['08:00', '08:30', '09:00', '09:30', '10:00', '10:30', '11:00', '11:30', '14:00', '14:30'];
+
+    foreach ($horas as $i => $hora) {
+        $this->flushSession();
+        agendar(['celular' => sprintf('0000%04d', $i)], ['hora' => $hora])->assertRedirect(route('reservar.lista'));
+    }
+
+    $this->flushSession();
+    $this->from(route('reservar', $this->eleccion));
+    agendar(['celular' => '00000099'], ['hora' => '15:00'])
+        ->assertRedirect(route('reservar', $this->eleccion))
+        ->assertSessionHasErrors('limite');
+    agendar(['celular' => '00000099'], ['hora' => '15:00'])->assertSessionHasErrors('limite');
+
+    $evento = EventoSeguridad::sole();
+    expect(Cita::count())->toBe(10)
+        ->and($evento->tipo)->toBe(TipoEvento::LimiteReservas)
+        ->and(json_encode($evento->getAttributes()))->not->toContain('00000099')->not->toContain('Persona');
+
+    $this->travel(61)->minutes();
+    agendar(['celular' => '00000099'], ['hora' => '15:00'])->assertRedirect(route('reservar.lista'));
+});
+
+test('los envíos con error tienen su propio tope', function () {
+    foreach (range(1, 30) as $vez) {
+        agendar(['celular' => '1'])->assertSessionHasErrors('celular');
+    }
+
+    agendar()->assertSessionHasErrors('limite');
+    expect(Cita::count())->toBe(0);
+});
+
+test('con cuenta no vale el límite por conexión', function () {
+    config(['vidadent.reservas_por_conexion' => 0]);
+
+    $this->actingAs(User::factory()->paciente()->create());
+    agendar()->assertRedirect(route('reservar.lista'));
+});
+
+test('el campo trampa no deja agendar', function () {
+    agendar(['asunto' => 'Oferta'])->assertSessionHasErrors('asunto');
 
     expect(Cita::count())->toBe(0);
 });
 
 test('los límites del paciente valen sin cuenta', function (string $dia, string $hora) {
-    $codigo = pedirCodigo();
-    $this->eleccion = [...$this->eleccion, 'dia' => $dia, 'hora' => $hora];
-    probarCodigo($codigo);
+    agendar(eleccion: ['dia' => $dia, 'hora' => $hora]);
 
-    expect(Cita::count())->toBe(0);
+    expect(Cita::count())->toBe(0)->and(Paciente::count())->toBe(0);
 })->with([['2027-03-01', '16:00'], ['2027-05-31', '09:00'], ['2027-03-07', '09:00'], ['2027-03-08', '09:10']]);
 
-test('pide datos válidos', function (array $cambios, string $campo) {
-    $this->post(route('reservar.datos', $this->eleccion), datosDeInvitado($cambios))->assertSessionHasErrors($campo);
-    Notification::assertNothingSent();
+test('pide datos válidos', function (array $datos, string $campo) {
+    agendar($datos)->assertSessionHasErrors($campo);
+
+    expect(Cita::count())->toBe(0);
 })->with([
     [['nombre' => ''], 'nombre'],
     [['nombre' => ['x']], 'nombre'],
-    [['telefono' => '123'], 'telefono'],
-    [['correo' => 'nada'], 'correo'],
-    [['correo' => ['a@example.com']], 'correo'],
+    [['celular' => ''], 'celular'],
+    [['celular' => '123'], 'celular'],
+    [['celular' => ['1']], 'celular'],
 ]);
+
+test('acepta números de otro país', function () {
+    agendar(['celular' => '+54 000 0000 0001'])->assertRedirect(route('reservar.lista'));
+
+    expect(Paciente::sole()->telefono)->toBe('+5400000000001');
+});
+
+test('la cita agendada no se ve desde otra sesión', function () {
+    agendar();
+    $this->flushSession();
+
+    $this->get(route('reservar.lista'))->assertRedirect(route('reservar'));
+});
+
+test('las rutas del código ya no existen', function () {
+    foreach (['reservar/datos', 'reservar/codigo', 'reservar/codigo/reenviar'] as $ruta) {
+        $this->post($ruta)->assertNotFound();
+    }
+
+    expect(collect(Route::getRoutes()->getRoutesByName())->keys()->filter(
+        fn (string $nombre): bool => str_contains($nombre, 'codigo') && str_starts_with($nombre, 'reservar'),
+    ))->toBeEmpty();
+});
+
+test('la ficha con correo comprobado sigue recibiendo avisos', function () {
+    $ficha = Paciente::factory()->create(['correo' => 'persona@example.com']);
+    $cita = Cita::factory()->para($this->odontologo, '2027-03-08 09:00')->create(['paciente_id' => $ficha->id]);
+
+    expect(app(AvisosDeCita::class)->cancelada($cita))->toBeTrue()
+        ->and($ficha->refresh()->correo)->toBe('persona@example.com');
+});

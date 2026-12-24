@@ -25,7 +25,9 @@ test('muestra la semana y los bloqueos próximos', function () {
     $this->get(route('horarios'))->assertOk()->assertInertia(fn ($pagina) => $pagina
         ->component('horarios')
         ->has('tramos', 11)
-        ->where('tramos.0', ['dia' => 1, 'desde' => '08:00', 'hasta' => '12:00'])
+        ->where('tramos.0', ['dia' => 1, 'desde' => '08:00', 'hasta' => '12:00']));
+    $this->get(route('bloqueos'))->assertOk()->assertInertia(fn ($pagina) => $pagina
+        ->component('bloqueos')
         ->has('bloqueos', 2)
         ->where('bloqueos.0.cuando', 'martes 5 de enero de 2027, de 15:00 a 16:30')
         ->where('bloqueos.1.cuando', 'Del lunes 11 de enero de 2027 al miércoles 13 de enero de 2027'));
@@ -134,7 +136,7 @@ test('cada odontólogo quita solo sus bloqueos', function () {
     $ajeno = odontologoConHorario()->bloqueos()->create($tiempos);
 
     $this->delete(route('bloqueos.quitar', $ajeno))->assertForbidden();
-    $this->delete(route('bloqueos.quitar', $propio))->assertRedirect(route('horarios'));
+    $this->delete(route('bloqueos.quitar', $propio))->assertRedirect(route('bloqueos'));
 
     expect(Bloqueo::pluck('id')->all())->toBe([$ajeno->id]);
 });
@@ -143,7 +145,7 @@ test('cada odontólogo ve y cambia solo su horario', function () {
     $colega = odontologoConHorario();
     $colega->bloqueos()->create(['inicio' => enBolivia('2027-01-05 08:00'), 'fin' => enBolivia('2027-01-05 09:00')]);
 
-    $this->get(route('horarios'))->assertInertia(fn ($pagina) => $pagina->has('bloqueos', 0));
+    $this->get(route('bloqueos'))->assertInertia(fn ($pagina) => $pagina->has('bloqueos', 0));
     $this->put(route('horarios.guardar'), ['tramos' => soloLunes(), 'odontologo_id' => $colega->id]);
 
     expect($colega->horarios()->count())->toBe(11)->and($this->odontologo->horarios()->count())->toBe(1);
@@ -155,6 +157,7 @@ test('el paciente y el administrador reciben 403', function (string $rol) {
     $this->actingAs($fabrica->create());
 
     $this->get(route('horarios'))->assertForbidden();
+    $this->get(route('bloqueos'))->assertForbidden();
     $this->put(route('horarios.guardar'), ['tramos' => []])->assertForbidden();
     $this->post(route('bloqueos.crear'), ['tipo' => 'dia', 'fecha' => '2027-01-05'])->assertForbidden();
     $this->delete(route('bloqueos.quitar', $bloqueo))->assertForbidden();

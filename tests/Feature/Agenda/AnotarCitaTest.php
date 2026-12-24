@@ -3,6 +3,7 @@
 use App\Models\Cita;
 use App\Models\Paciente;
 use App\Models\Servicio;
+use Inertia\Testing\AssertableInertia as Pagina;
 
 beforeEach(function () {
     $this->travelTo(enBolivia('2027-03-01 10:10'));
@@ -24,16 +25,33 @@ function anotar(array $cambios = [])
 test('anota para hoy desde la hora actual', function () {
     $ficha = Paciente::factory()->create();
 
-    $this->getJson(route('agenda.horas', ['servicio' => $this->servicio->id, 'dia' => '2027-03-01']))
-        ->assertJsonCount(14, 'dias')
-        ->assertJsonPath('dias.0.horas.0', 630);
+    $this->get(route('agenda.agendar', ['servicio' => $this->servicio->id, 'dia' => '2027-03-01', 'paso' => 'horas']))
+        ->assertInertia(fn (Pagina $pagina) => $pagina->component('agendar')->where('paso', 'horas')->where('horas.0', '10:30'));
     anotar(['paciente' => $ficha->id, 'hora' => '10:00'])->assertSessionHasErrors('hora');
-    anotar(['paciente' => $ficha->id])->assertSessionHasNoErrors()->assertRedirect(route('agenda', ['dia' => '2027-03-01']));
+    anotar(['paciente' => $ficha->id])->assertSessionHasNoErrors()->assertRedirect(route('agenda', ['dia' => '2027-03-01', 'cita' => Cita::sole()->id]));
 
     expect(Cita::sole()->only(['paciente_id', 'creada_por']))->toBe([
         'paciente_id' => $ficha->id,
         'creada_por' => $this->odontologo->user_id,
     ]);
+});
+
+test('usa el mismo calendario, con hoy y sin el límite de los pacientes', function () {
+    $this->get(route('agenda.agendar'))->assertInertia(fn (Pagina $pagina) => $pagina
+        ->where('paso', 'dia')
+        ->where('eleccion.servicio', $this->servicio->id)
+        ->has('calendario.dias', 35)
+        ->where('calendario.dias.0', ['fecha' => '2027-03-01', 'estado' => 'libre'])
+        ->where('pronto', ['dia' => '2027-03-01', 'hora' => '10:30']));
+    $this->get(route('agenda.agendar', ['pagina' => 4]))->assertInertia(fn (Pagina $pagina) => $pagina
+        ->where('calendario.siguiente', 5)
+        ->where('calendario.dias.0', ['fecha' => '2027-06-14', 'estado' => 'libre']));
+});
+
+test('un hueco de la agenda lleva directo a quién viene', function () {
+    $this->get(route('agenda.agendar', ['dia' => '2027-03-02', 'hora' => '15:00']))->assertInertia(fn (Pagina $pagina) => $pagina
+        ->where('paso', 'datos')
+        ->where('eleccion', ['servicio' => $this->servicio->id, 'dia' => '2027-03-02', 'hora' => '15:00']));
 });
 
 test('no tiene tope de citas', function () {
@@ -70,7 +88,7 @@ test('si la hora se ocupó no queda una ficha suelta', function () {
     $fichas = Paciente::count();
 
     anotar(['nombre' => 'Persona Nueva', 'telefono' => '00000001'])
-        ->assertSessionHasErrors(['hora' => 'Esa hora se acaba de ocupar. Elige otra.']);
+        ->assertSessionHasErrors(['hora' => 'Esa hora se acaba de ocupar.']);
 
     expect(Paciente::count())->toBe($fichas);
 });

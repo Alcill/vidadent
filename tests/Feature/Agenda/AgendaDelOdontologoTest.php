@@ -20,11 +20,11 @@ function rutasDeLaAgenda(int $cita): array
     return [
         ['get', route('agenda')],
         ['get', route('agenda.semana')],
-        ['get', route('agenda.horas', ['servicio' => 1, 'dia' => '2027-03-02'])],
+        ['get', route('agenda.agendar')],
         ['post', route('agenda.pacientes'), ['busca' => 'ana']],
         ['post', route('agenda.citas.anotar')],
         ['get', route('agenda', ['cita' => $cita]), [], 404],
-        ['get', route('agenda.citas.horas', $cita), [], 404],
+        ['get', route('agenda.citas.elegir', $cita), [], 404],
         ['put', route('agenda.citas.mover', $cita), ['dia' => '2027-03-02', 'hora' => '11:00'], 404],
         ['post', route('agenda.citas.cancelar', $cita), [], 404],
         ['post', route('agenda.citas.marcar', $cita), ['estado' => 'atendida'], 404],
@@ -60,6 +60,24 @@ test('primero va la cita en curso y después la que sigue', function () {
         ->where('proximas.0.id', $actual->id)
         ->where('proximas.1.id', $sigue->id)
         ->where('sinMarcar.total', 1));
+});
+
+test('el día abre en la cita que sigue, o en la última', function () {
+    Cita::factory()->para($this->odontologo, '2027-03-01 09:00')->create();
+    $sigue = Cita::factory()->para($this->odontologo, '2027-03-01 11:00')->create();
+    Cita::factory()->para($this->odontologo, '2027-03-01 15:00')->create();
+    $ultima = Cita::factory()->para($this->odontologo, '2027-02-26 15:00')->create();
+    Cita::factory()->para($this->odontologo, '2027-02-26 09:00')->create();
+
+    $this->get(route('agenda'))->assertInertia(fn (Pagina $pagina) => $pagina->where('cita.id', $sigue->id));
+    $this->get(route('agenda', ['dia' => '2027-02-26']))->assertInertia(fn (Pagina $pagina) => $pagina->where('cita.id', $ultima->id));
+});
+
+test('al marcar se vuelve a la misma cita', function () {
+    $cita = Cita::factory()->para($this->odontologo, '2027-03-01 09:00')->create();
+
+    $this->post(route('agenda.citas.marcar', $cita->id), ['estado' => 'atendida'])
+        ->assertRedirect(route('agenda', ['dia' => '2027-03-01', 'cita' => $cita->id]));
 });
 
 test('una fecha inválida abre hoy', function (string $dia) {

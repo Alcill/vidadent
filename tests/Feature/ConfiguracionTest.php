@@ -9,7 +9,7 @@ test('las fechas se guardan en UTC y se muestran en hora de Bolivia', function (
 
 test('el idioma por defecto es español', function () {
     expect(app()->getLocale())->toBe('es')
-        ->and(__('auth.failed'))->toBe('Estas credenciales no coinciden con nuestros registros.');
+        ->and(__('auth.failed'))->toBe('El correo o la contraseña no son correctos.');
 });
 
 test('los textos en español están completos', function (string $archivo) {

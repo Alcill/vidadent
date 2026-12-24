@@ -123,6 +123,6 @@ test('los correos salen en español', function () {
         ->map(fn ($texto) => preg_replace('~https?://\S+~', '', $texto))
         ->implode(' ');
 
-    expect($textos)->toContain('Verifica tu correo', 'Cambia tu contraseña', 'Confirma tu correo nuevo', 'Pidieron cambiar el correo', 'Saludos')
+    expect($textos)->toContain('Verifica tu correo', 'Cambia tu contraseña', 'Confirma tu correo nuevo', 'Pidieron cambiar el correo', 'copia esta dirección')
         ->not->toMatch('/\b(your|please|email|password|regards|hello|trouble|rights|click)\b/i');
 });

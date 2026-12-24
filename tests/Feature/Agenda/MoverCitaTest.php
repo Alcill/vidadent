@@ -55,7 +55,7 @@ test('no se mueve a donde no entra', function (string $dia, string $hora, string
         ->and(HistorialCita::count())->toBe(0);
     Notification::assertNothingSent();
 })->with([
-    'un hueco que no alcanza' => ['2027-03-02', '10:30', 'Esa hora se acaba de ocupar. Elige otra.'],
+    'un hueco que no alcanza' => ['2027-03-02', '10:30', 'Esa hora se acaba de ocupar.'],
     'cruza el mediodía' => ['2027-03-04', '11:30', 'Esa hora no está disponible.'],
     'un bloqueo' => ['2027-03-03', '09:00', 'Esa hora no está disponible.'],
     'el pasado' => ['2027-03-01', '09:00', 'Esa hora no está disponible.'],
@@ -68,8 +68,11 @@ test('no se mueve a donde no entra', function (string $dia, string $hora, string
 test('conserva su duración aunque el servicio cambie o se apague', function () {
     $this->servicio->update(['duracion_minutos' => 90, 'activo' => false]);
 
-    $this->getJson(route('agenda.citas.horas', [$this->cita, 'dia' => '2027-03-02']))
-        ->assertJsonPath('dias.0.horas', [480, 510, 570, 600, 630, 660, 840, 870, 900, 930, 960, 990, 1020, 1050, 1080, 1110, 1140]);
+    $this->get(route('agenda.citas.elegir', [$this->cita, 'dia' => '2027-03-02', 'paso' => 'horas']))
+        ->assertInertia(fn (Pagina $pagina) => $pagina->component('agendar')->where('cita.id', $this->cita->id)->where('horas', [
+            '08:00', '08:30', '09:30', '10:00', '10:30', '11:00',
+            '14:00', '14:30', '15:00', '15:30', '16:00', '16:30', '17:00', '17:30', '18:00', '18:30', '19:00',
+        ]));
     moverA('2027-03-02', '11:00')->assertSessionHasNoErrors();
 
     expect($this->cita->refresh()->minutos())->toBe(60);

@@ -80,13 +80,15 @@ Si hay servicios, no agrega ninguno. Si un odontólogo no tiene horario, le carg
 
 ## Reservas
 
-Los pacientes reservan en `/reservar`, con cuenta o sin ella. Sin cuenta, el correo se comprueba con un código de 6 números. Las citas se ven y se cancelan en `/mis-citas`, o con el enlace que llega por correo.
+Los pacientes reservan en `/reservar` con su nombre y su celular, no necesitan cuenta. Al terminar reciben el enlace de su cita, donde la ven y la cancelan. Quien tiene cuenta ve sus citas en `/mis-citas`.
+
+Cada celular puede tener 2 citas por venir.
 
 El teléfono, el WhatsApp y la dirección del consultorio se cargan en `.env`, en `CONSULTORIO_TELEFONO`, `CONSULTORIO_WHATSAPP` y `CONSULTORIO_DIRECCION`. El WhatsApp lleva el código de país. Lo que quede vacío no se muestra.
 
 ## Agenda
 
-El odontólogo ve su día en `/agenda` y su semana en `/agenda/semana`. Ahí anota, mueve, cancela y marca la asistencia. La agenda se actualiza sola cada 30 segundos.
+El odontólogo ve su día en `/agenda` y su semana en `/agenda/semana`. Ahí agenda, mueve, cancela y marca la asistencia. La agenda se actualiza sola cada 30 segundos.
 
 Al mover o cancelar, el paciente recibe un correo si tiene uno comprobado. Si no, la pantalla ofrece el mensaje para WhatsApp.
 

@@ -1,111 +1,233 @@
 import { expect, test } from '@playwright/test';
 import type { Page } from '@playwright/test';
+import {
+    celularNuevo,
+    llenarDatos,
+    nombresDeTamano,
+    reiniciarLimites,
+    tamanos,
+    verLista,
+} from './apoyo';
 import { textoDelCorreo } from './correos';
 
-async function elegir(page: Page, servicio: RegExp): Promise<void> {
-    await page.getByRole('link', { name: servicio }).click();
+const horaGrande = (page: Page) => page.locator('.hora-gigante');
+
+const horas = (page: Page) => page.locator('main section li a');
+
+test.beforeEach(reiniciarLimites);
+
+async function elegirDia(page: Page): Promise<string> {
+    await page.locator('a.dia').last().click();
     await expect(
-        page.getByRole('heading', { name: 'Elige el día' }),
+        page.getByRole('link', { name: 'Continuar', exact: true }),
     ).toBeVisible();
-    await page.locator('[data-dia]').last().click();
-    await expect(
-        page.getByRole('heading', { name: 'Elige la hora' }),
-    ).toBeVisible();
-    await page
-        .getByRole('region', { name: 'Mañana' })
-        .getByRole('link')
-        .first()
-        .click();
+
+    return (await horaGrande(page).textContent())!;
 }
 
-async function cancelar(page: Page): Promise<void> {
-    await page.getByRole('button', { name: 'Cancelar cita' }).click();
-    await expect(page.getByText('¿Cancelar esta cita?')).toBeVisible();
-    await page.getByRole('button', { name: 'Sí, cancelar' }).click();
-    const aviso = page.getByRole('status');
-    await expect(aviso).toContainText('Cancelamos tu cita.');
-    await expect(aviso).toHaveCSS('color', 'rgb(14, 42, 51)');
+for (const tamano of nombresDeTamano) {
+    test.describe(tamano, () => {
+        test.use(tamanos[tamano]);
+
+        test('agendar con lo más pronto y cancelar', async ({ page }) => {
+            const numero = celularNuevo();
+
+            await page.goto('/');
+            await page.getByRole('link', { name: 'Agendar cita' }).click();
+            await page.getByRole('link', { name: 'Limpieza' }).click();
+            await expect(
+                page.getByRole('link', { name: 'Limpieza' }),
+            ).toHaveAttribute('aria-current', 'true');
+            await page.getByRole('link', { name: /^Lo más pronto/ }).click();
+            await llenarDatos(page, 'Persona de Prueba', numero);
+
+            await verLista(page);
+            await expect(
+                page.getByText('Persona de Prueba, Limpieza'),
+            ).toBeVisible();
+            expect(page.url()).not.toContain(numero);
+            const whatsapp = page.getByRole('link', {
+                name: 'Enviar a mi WhatsApp',
+            });
+            await expect(whatsapp).toHaveAttribute('href', /wa\.me/);
+            expect(
+                decodeURIComponent((await whatsapp.getAttribute('href'))!),
+            ).toContain('/cita/');
+        });
+
+        test('agendar con día, Continuar, dos datos y Agendar', async ({
+            page,
+        }) => {
+            await page.goto('/reservar');
+            const hora = await elegirDia(page);
+            await page
+                .getByRole('link', { name: 'Continuar', exact: true })
+                .click();
+            await llenarDatos(page, 'Persona de Prueba', celularNuevo());
+            await verLista(page);
+            await expect(horaGrande(page)).toHaveText(hora);
+
+            await page.getByRole('link', { name: 'Ver mi cita' }).click();
+            await expect(
+                page.getByRole('heading', { name: 'Tu cita' }),
+            ).toBeVisible();
+            await page
+                .getByRole('button', { name: 'Cancelar la cita de Consulta' })
+                .click();
+            await expect(page.getByText('¿Cancelar esta cita?')).toBeFocused();
+            await page.getByRole('button', { name: 'Sí, cancelar' }).click();
+            await expect(
+                page.getByRole('status').filter({ hasText: /cancel/i }),
+            ).toBeVisible();
+            await expect(
+                page.getByRole('button', { name: /^Cancelar la cita/ }),
+            ).toBeHidden();
+        });
+
+        test('atrás vuelve un paso y recargar no pierde nada', async ({
+            page,
+        }) => {
+            await page.goto('/reservar');
+            await page.getByRole('link', { name: 'Limpieza' }).click();
+            await expect(page).toHaveURL(/servicio=/);
+            await page.reload();
+            await expect(
+                page.getByRole('link', { name: 'Limpieza' }),
+            ).toHaveAttribute('aria-current', 'true');
+
+            const sugerida = await elegirDia(page);
+            await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+            await page.reload();
+            await expect(horaGrande(page)).toHaveText(sugerida);
+
+            await page.getByRole('link', { name: 'Otra hora' }).click();
+            await expect(horas(page).first()).toBeVisible();
+            await page.reload();
+            const otra = horas(page).filter({ hasNotText: sugerida }).last();
+            const hora = (await otra.textContent())!;
+            await otra.click();
+
+            const dato = page.getByText(`${hora}, Limpieza`);
+            await expect(dato).toBeVisible();
+            const numero = celularNuevo();
+            await page.getByLabel('Nombre').fill('Persona de Prueba');
+            await page.getByLabel('Celular').fill(numero);
+            await page.reload();
+            await expect(dato).toBeVisible();
+
+            await page.goBack();
+            await expect(horas(page).first()).toBeVisible();
+            await page.goBack();
+            await expect(horaGrande(page)).toHaveText(sugerida);
+            await page.goBack();
+            await expect(
+                page.getByRole('heading', { name: 'Elige el día' }),
+            ).toBeVisible();
+            await page.goForward();
+            await page.goForward();
+            await page.goForward();
+            await expect(dato).toBeVisible();
+
+            await llenarDatos(page, 'Persona de Prueba', numero);
+            await verLista(page);
+            await expect(horaGrande(page)).toHaveText(hora);
+            await page.reload();
+            await verLista(page);
+        });
+    });
 }
 
-test('reservar sin cuenta con el código del correo', async ({
+test('si la hora se ocupa, propone otra y conserva los datos', async ({
     page,
-    request,
+    browser,
 }) => {
-    const email = `reserva-${Date.now()}@example.com`;
+    await page.goto('/reservar');
+    const hora = await elegirDia(page);
+    await page.getByRole('link', { name: 'Continuar', exact: true }).click();
+    await page.getByLabel('Nombre').fill('Persona Lenta');
+    await page.getByLabel('Celular').fill(celularNuevo());
 
-    await page.goto('/');
-    await page.getByRole('link', { name: 'Agendar una cita' }).first().click();
-    await elegir(page, /Limpieza/);
+    const otra = await (await browser.newContext()).newPage();
+    await otra.goto(page.url());
+    await llenarDatos(otra, 'Persona Rápida', celularNuevo());
+    await verLista(otra);
 
-    await expect(
-        page.getByRole('heading', { name: 'Tus datos' }),
-    ).toBeVisible();
-    await page.reload();
-    await page.getByLabel('Nombre completo').fill('Persona de Prueba');
-    await page.getByLabel('Teléfono').fill('00000000');
-    await page.getByLabel('Correo').fill(email);
-    await page.getByRole('button', { name: 'Enviar código' }).click();
-
-    await expect(
-        page.getByRole('heading', { name: 'Escribe el código' }),
-    ).toBeVisible();
-    await expect(page.getByText(/Puedes pedir otro en \d+ s/)).toBeVisible();
-    expect(decodeURIComponent(page.url())).not.toContain(email);
-
-    const texto = await textoDelCorreo(
-        request,
-        email,
-        'Tu código para reservar',
-    );
-    await page
-        .getByLabel('Código de 6 números')
-        .pressSequentially(texto.match(/\b\d{6}\b/)![0]);
-
-    await expect(
-        page.getByRole('heading', { name: 'Tu cita está reservada' }),
-    ).toBeVisible();
-
-    const aviso = await textoDelCorreo(
-        request,
-        email,
-        'Tu cita está reservada',
-    );
-    await page.goto(aviso.match(/http:\/\/localhost:8100\/cita\/[^\s)]+/)![0]);
-    await expect(page.getByText('Limpieza')).toBeVisible();
-    await cancelar(page);
-    await textoDelCorreo(request, email, 'Cancelamos tu cita');
+    await page.getByRole('button', { name: 'Agendar', exact: true }).click();
+    await expect(page.getByRole('alert')).toBeVisible();
+    await expect(horaGrande(page)).not.toHaveText(hora);
+    await page.getByRole('link', { name: 'Continuar', exact: true }).click();
+    await expect(page.getByLabel('Nombre')).toHaveValue('Persona Lenta');
+    await page.getByRole('button', { name: 'Agendar', exact: true }).click();
+    await verLista(page);
 });
 
-test('crear la cuenta al terminar y encontrar ahí la cita', async ({
-    page,
-    request,
-}) => {
-    const email = `cuenta-${Date.now()}@example.com`;
+test('dos toques seguidos dejan una sola cita', async ({ page }) => {
+    const numero = celularNuevo();
+    await page.goto('/reservar');
+    await elegirDia(page);
+    await page.getByRole('link', { name: 'Continuar', exact: true }).click();
+    await page.getByLabel('Nombre').fill('Persona de Prueba');
+    await page.getByLabel('Celular').fill(numero);
+    await page
+        .getByRole('button', { name: 'Agendar', exact: true })
+        .evaluate((boton: HTMLButtonElement) => {
+            boton.click();
+            boton.click();
+        });
+    await verLista(page);
 
     await page.goto('/reservar');
-    await elegir(page, /Consulta/);
-    await page.getByLabel('Nombre completo').fill('Persona de Prueba');
-    await page.getByLabel('Teléfono').fill('00000000');
-    await page.getByLabel('Correo').fill(email);
-    await page.getByRole('button', { name: 'Enviar código' }).click();
-    const texto = await textoDelCorreo(
-        request,
-        email,
-        'Tu código para reservar',
-    );
-    await page
-        .getByLabel('Código de 6 números')
-        .pressSequentially(texto.match(/\b\d{6}\b/)![0]);
+    await elegirDia(page);
+    await page.getByRole('link', { name: 'Continuar', exact: true }).click();
+    await llenarDatos(page, 'Persona de Prueba', numero);
+    await verLista(page);
 
+    await page.goto('/reservar');
+    await elegirDia(page);
+    await page.getByRole('link', { name: 'Continuar', exact: true }).click();
+    await llenarDatos(page, 'Persona de Prueba', numero);
+    await expect(page.getByRole('alert')).toContainText(
+        'Ese celular ya tiene 2 citas.',
+    );
+});
+
+test('un dato que falta se dice en su campo', async ({ page }) => {
+    await page.goto('/reservar');
+    await elegirDia(page);
+    await page.getByRole('link', { name: 'Continuar', exact: true }).click();
+    await page.getByRole('button', { name: 'Agendar', exact: true }).click();
+    await expect(page.getByLabel('Nombre')).toBeFocused();
+    await expect(page.getByLabel('Nombre')).toHaveAttribute(
+        'aria-invalid',
+        'true',
+    );
+});
+
+test('el teclado recorre los días', async ({ page }) => {
+    await page.goto('/reservar');
+    const dias = page.locator('a.dia');
+    await dias.first().focus();
+    await page.keyboard.press('ArrowRight');
+    await expect(dias.nth(1)).toBeFocused();
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { level: 1 })).toBeFocused();
+});
+
+test('con cuenta la cita queda en Mis citas', async ({ page, request }) => {
+    const email = `cuenta-${Date.now()}@example.com`;
+
+    await page.goto('/registro');
+    await page.getByLabel('Nombre').fill('Persona de Prueba');
+    await page.getByLabel('Correo').fill(email);
+    await page.getByLabel('Celular').fill(celularNuevo());
     await page
         .getByLabel('Contraseña', { exact: true })
         .fill('clave-de-prueba');
     await page.getByLabel('Repite la contraseña').fill('clave-de-prueba');
-    await page.getByRole('button', { name: 'Crear mi cuenta' }).click();
+    await page.getByRole('button', { name: 'Crear cuenta' }).click();
     await expect(
         page.getByRole('heading', { name: 'Revisa tu correo' }),
     ).toBeVisible();
-
     const verificar = await textoDelCorreo(
         request,
         email,
@@ -116,59 +238,26 @@ test('crear la cuenta al terminar y encontrar ahí la cita', async ({
             /http:\/\/localhost:8100\/verificar-correo\/[^\s)]+/,
         )![0],
     );
+
+    await page.goto('/reservar');
+    await elegirDia(page);
+    await page.getByRole('link', { name: 'Continuar', exact: true }).click();
+    await expect(page.getByText('Persona de Prueba')).toBeVisible();
+    await page.getByRole('button', { name: 'Agendar', exact: true }).click();
+    await verLista(page);
+
+    const aviso = await textoDelCorreo(
+        request,
+        email,
+        'Tu cita está reservada',
+    );
+    expect(aviso).toMatch(/http:\/\/localhost:8100\/cita\//);
+
     await page.goto('/mis-citas');
-    await expect(
-        page.getByRole('region', { name: 'Próximas' }).getByText('Consulta'),
-    ).toBeVisible();
-
-    await page.getByRole('link', { name: 'Agendar una cita' }).click();
-    await elegir(page, /Limpieza/);
-    await expect(
-        page.getByRole('heading', { name: 'Confirma tu cita' }),
-    ).toBeVisible();
-    await expect(page.getByText('Paso 4 de 4')).toBeVisible();
-    await page.getByRole('button', { name: 'Reservar cita' }).click();
-    await expect(
-        page.getByRole('heading', { name: 'Tu cita está reservada' }),
-    ).toBeVisible();
-
-    await page.getByRole('link', { name: 'Ver mis citas' }).click();
-    const proximas = page.getByRole('region', { name: 'Próximas' });
-    await expect(proximas.getByRole('listitem')).toHaveCount(2);
-    await proximas
-        .getByRole('listitem')
-        .first()
-        .getByRole('button', { name: 'Cancelar cita' })
+    await page
+        .getByRole('button', { name: 'Cancelar la cita de Consulta' })
         .click();
     await page.getByRole('button', { name: 'Sí, cancelar' }).click();
-    await expect(page.getByRole('status')).toContainText('Cancelamos tu cita.');
-    await expect(proximas.getByRole('listitem')).toHaveCount(1);
-});
-
-test('atrás y adelante conservan lo elegido, y el teclado recorre los días', async ({
-    page,
-}) => {
-    await page.goto('/reservar');
-    await page.getByRole('link', { name: /Limpieza/ }).click();
-    const dias = page.locator('[data-dia]');
-    await dias.first().focus();
-    await page.keyboard.press('ArrowRight');
-    await expect(dias.nth(1)).toBeFocused();
-    await page.keyboard.press('Enter');
-    await expect(
-        page.getByRole('heading', { name: 'Elige la hora' }),
-    ).toBeFocused();
-
-    await page.goBack();
-    await expect(
-        page.getByRole('heading', { name: 'Elige el día' }),
-    ).toBeVisible();
-    await page.goForward();
-    await expect(
-        page.getByRole('heading', { name: 'Elige la hora' }),
-    ).toBeVisible();
-    await page.reload();
-    await expect(
-        page.getByRole('heading', { name: 'Elige la hora' }),
-    ).toBeVisible();
+    await expect(page.getByText('No tienes citas.')).toBeVisible();
+    await textoDelCorreo(request, email, 'Cancelamos tu cita');
 });

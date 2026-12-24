@@ -69,7 +69,7 @@ test('dos reservas a la vez para la misma hora, entra una', function () {
 
     $salidas = aLaVez([pedido($ana, $inicio), pedido($luz, $inicio)]);
 
-    expect($salidas)->toBe([HoraOcupada::class.'|Esa hora se acaba de ocupar. Elige otra.', 'entró'])
+    expect($salidas)->toBe([HoraOcupada::class.'|Esa hora se acaba de ocupar.', 'entró'])
         ->and(Cita::count())->toBe(1);
 });
 
@@ -100,13 +100,12 @@ test('dos pedidos a la vez del mismo paciente no pasan el tope', function () {
         ->and(Cita::count())->toBe(2);
 });
 
-test('dos pedidos sin cuenta a la vez con el mismo correo no pasan el tope', function () {
-    $ficha = Paciente::factory()->create(['nombre' => 'Persona Cero', 'correo' => 'misma@example.com']);
+test('dos pedidos sin cuenta a la vez con el mismo celular no pasan el tope', function () {
+    $ficha = Paciente::factory()->create(['nombre' => 'Persona Cero']);
     Cita::factory()->para($this->odontologo, $this->lunes->toDateString().' 17:00')->create(['paciente_id' => $ficha->id]);
     $sinCuenta = fn (string $nombre, int $hora): array => [
         'accion' => 'sin-cuenta',
         'nombre' => $nombre,
-        'correo' => 'misma@example.com',
         'inicio' => $this->lunes->setTime($hora, 0)->toIso8601String(),
     ];
 
@@ -115,7 +114,7 @@ test('dos pedidos sin cuenta a la vez con el mismo correo no pasan el tope', fun
     expect($salidas[0])->toStartWith(TopeDeCitas::class)
         ->and($salidas[1])->toBe('entró')
         ->and(Cita::count())->toBe(2)
-        ->and(Paciente::where('correo', 'misma@example.com')->count())->toBe(2);
+        ->and(Paciente::where('telefono', '+59100000000')->count())->toBe(2);
 });
 
 test('cancelar la misma cita dos veces a la vez, cuenta una', function () {
