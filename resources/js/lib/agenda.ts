@@ -1,4 +1,4 @@
-import { partesDelDia } from '@/lib/citas';
+import { diaLargo } from '@/lib/citas';
 
 export type Estado = 'reservada' | 'atendida' | 'cancelada' | 'no_asistio';
 
@@ -53,6 +53,13 @@ export type Parte =
     | (Tramo & { tipo: 'libre' })
     | (Tramo & { tipo: 'descanso' })
     | (Tramo & { tipo: 'bloqueo'; motivo: string | null });
+
+export const estados: Record<Estado, string> = {
+    reservada: 'Reservada',
+    atendida: 'Ya vino',
+    cancelada: 'Cancelada',
+    no_asistio: 'No vino',
+};
 
 const PASO = 30;
 
@@ -157,23 +164,11 @@ export function cierreDe(dia: Dia): 'sin-horario' | 'bloqueado' | null {
         : 'bloqueado';
 }
 
-export function minutosLibres(dia: Dia, rango: Tramo): number {
-    return partesDe(dia, rango)
-        .filter(({ tipo }) => tipo === 'libre')
-        .reduce((suma, { inicio, fin }) => suma + fin - inicio, 0);
-}
-
 export function sumarDias(fecha: string, dias: number): string {
     const momento = new Date(`${fecha}T00:00:00Z`);
     momento.setUTCDate(momento.getUTCDate() + dias);
 
     return momento.toISOString().slice(0, 10);
-}
-
-export function diaCorto(fecha: string): string {
-    const { semanaCorta, numero } = partesDelDia(fecha);
-
-    return `${semanaCorta} ${numero}`;
 }
 
 export function nombreDelDia(fecha: string, hoy: string): string {
@@ -185,11 +180,20 @@ export function nombreDelDia(fecha: string, hoy: string): string {
         return 'mañana';
     }
 
-    const { semana, numero, mes } = partesDelDia(fecha);
-
-    return `${semana} ${numero} de ${mes}`;
+    return diaLargo(fecha);
 }
 
-export function telefonoLegible(telefono: string): string {
-    return telefono.replace(/^\+591(\d{8})$/, '+591 $1');
+export function horasLibres(dia: Dia, desde: number): number[] {
+    const rango = rangoDe([dia]);
+
+    return rango
+        ? partesDe(dia, rango)
+              .filter(
+                  ({ tipo, inicio, fin }) =>
+                      tipo === 'libre' &&
+                      inicio >= desde &&
+                      fin - inicio >= PASO,
+              )
+              .map(({ inicio }) => inicio)
+        : [];
 }

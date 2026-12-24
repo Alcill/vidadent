@@ -5,9 +5,6 @@ import type { Cita } from '@/lib/citas';
 
 type Props = { cita: Cita; url: string; telefono: string | null };
 
-const secundario =
-    'inline-flex min-h-12 items-center justify-center rounded-control border border-niebla px-5 font-semibold transition-colors duration-150 hover:bg-tinta-media active:bg-tinta-media';
-
 export default function Cancelar({ cita, url, telefono }: Props) {
     const [preguntando, setPreguntando] = useState(false);
     const pregunta = useRef<HTMLParagraphElement>(null);
@@ -20,20 +17,18 @@ export default function Cancelar({ cita, url, telefono }: Props) {
 
     if (!cita.sePuedeCancelar) {
         return (
-            <p className="max-w-md">
-                Faltan menos de 24 horas. Para cancelar, llama al consultorio
+            <p className="text-lg lg:text-xl">
+                Faltan menos de 24 horas. Para cancelar, llama al{' '}
                 {telefono ? (
-                    <>
-                        {' '}
-                        al{' '}
-                        <a
-                            href={`tel:${telefono.replace(/[^+\d]/g, '')}`}
-                            className="font-semibold whitespace-nowrap underline underline-offset-4"
-                        >
-                            {telefono}
-                        </a>
-                    </>
-                ) : null}
+                    <a
+                        href={`tel:${telefono.replace(/[^+\d]/g, '')}`}
+                        className="font-semibold whitespace-nowrap underline underline-offset-4"
+                    >
+                        {telefono}
+                    </a>
+                ) : (
+                    'consultorio'
+                )}
                 .
             </p>
         );
@@ -41,13 +36,16 @@ export default function Cancelar({ cita, url, telefono }: Props) {
 
     if (!preguntando) {
         return (
-            <button
+            <Boton
                 type="button"
+                variante="velo"
+                tamano="medio"
+                className="w-full"
+                aria-label={`Cancelar la cita de ${cita.servicio}`}
                 onClick={() => setPreguntando(true)}
-                className={secundario}
             >
-                Cancelar cita
-            </button>
+                Cancelar
+            </Boton>
         );
     }
 
@@ -58,22 +56,26 @@ export default function Cancelar({ cita, url, telefono }: Props) {
                     <p
                         ref={pregunta}
                         tabIndex={-1}
-                        className="mb-4 text-lg font-semibold outline-none"
+                        className="mb-3.5 text-2xl font-medium outline-none"
                     >
-                        ¿Cancelar esta cita? La hora queda libre para otra
-                        persona.
+                        ¿Cancelar esta cita?
                     </p>
-                    <div className="flex flex-wrap gap-3">
-                        <Boton procesando={processing} variante="secundario">
+                    <div className="flex gap-3.5 *:flex-1">
+                        <Boton
+                            procesando={processing}
+                            variante="blanco"
+                            tamano="medio"
+                        >
                             Sí, cancelar
                         </Boton>
-                        <button
+                        <Boton
                             type="button"
+                            variante="velo"
+                            tamano="medio"
                             onClick={() => setPreguntando(false)}
-                            className={secundario}
                         >
-                            Conservar la cita
-                        </button>
+                            No
+                        </Boton>
                     </div>
                 </>
             )}

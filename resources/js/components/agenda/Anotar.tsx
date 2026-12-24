@@ -1,249 +1,158 @@
-import { useForm } from '@inertiajs/react';
-import { useState } from 'react';
+import type { InertiaFormProps } from '@inertiajs/react';
 import BuscarPaciente from '@/components/agenda/BuscarPaciente';
-import ElegirHora from '@/components/agenda/ElegirHora';
+import { Error } from '@/components/Avisos';
 import Boton from '@/components/Boton';
 import Campo from '@/components/Campo';
 import type { Ficha } from '@/lib/agenda';
-import { diaCorto, telefonoLegible } from '@/lib/agenda';
-import type { Servicio } from '@/lib/citas';
-import { duracion } from '@/lib/horas';
-import { horas } from '@/routes/agenda';
+import { telefonoLegible } from '@/lib/citas';
+import { limpiar } from '@/lib/recorrido';
+import type { EnLaHora } from '@/lib/recorrido';
 import { anotar } from '@/routes/agenda/citas';
 
-type Props = {
-    servicios: Servicio[];
-    dia: string;
-    hora: string;
-    hoy: string;
+export type DatosDeFicha = {
+    ficha: Ficha | null;
+    nueva: boolean;
+    nombre: string;
+    telefono: string;
 };
 
-const enlace =
-    'min-h-11 font-semibold underline decoration-1 underline-offset-4 hover:decoration-2';
+type Props = {
+    form: InertiaFormProps<DatosDeFicha>;
+    eleccion: EnLaHora['eleccion'];
+    repetidas: Ficha[];
+};
 
-export default function Anotar({ servicios, dia, hora, hoy }: Props) {
-    const [ficha, setFicha] = useState<Ficha | null>(null);
-    const [nueva, setNueva] = useState(false);
-    const [repetidas, setRepetidas] = useState<Ficha[]>([]);
-    const [version, setVersion] = useState(0);
-    const form = useForm({
-        servicio: (
-            servicios.find(({ nombre }) => /^consulta/i.test(nombre)) ??
-            servicios[0]
-        )?.id,
-        dia,
-        hora,
-        paciente: null as number | null,
-        nombre: '',
-        telefono: '',
-    });
-    const { data, setData, errors } = form;
+export default function Anotar({ form, eleccion, repetidas }: Props) {
+    const { data, setData } = form;
+    const errores = form.errors as Partial<
+        Record<'hora' | 'nombre' | 'telefono' | 'paciente', string>
+    >;
 
-    const enviar = (aunqueSeRepita = false, usar = ficha) => {
-        form.transform((datos) => ({
-            ...datos,
-            paciente: usar?.id ?? null,
+    const enviar = (aunqueSeRepita = false, ficha = data.ficha) => {
+        form.transform(({ nombre, telefono }) => ({
+            ...limpiar(eleccion),
+            paciente: ficha?.id ?? null,
+            nombre,
+            telefono,
             aunque_se_repita: aunqueSeRepita,
         }));
-        form.post(anotar.url(), {
-            preserveState: true,
-            preserveScroll: true,
-            onSuccess: ({ props }) =>
-                setRepetidas((props.repetidas as Ficha[] | null) ?? []),
-            onError: () => setVersion((v) => v + 1),
-        });
+        form.post(anotar.url(), { preserveState: true });
     };
-
-    const crear = (texto: string) => {
-        const esTelefono = /^[\d\s().+-]+$/.test(texto);
-        setNueva(true);
-        setRepetidas([]);
-        setData((datos) => ({
-            ...datos,
-            nombre: esTelefono ? '' : texto,
-            telefono: esTelefono ? texto : '',
-        }));
-    };
-
-    if (servicios.length === 0) {
-        return (
-            <p className="py-6 text-lg">
-                No hay servicios activos. Activa uno en Servicios para anotar
-                citas.
-            </p>
-        );
-    }
 
     return (
         <form
             noValidate
-            className="flex grow flex-col gap-7 pt-2"
+            className="alto flex flex-1 flex-col gap-6"
             onSubmit={(e) => {
                 e.preventDefault();
                 enviar();
             }}
         >
-            {ficha ? (
-                <div>
-                    <p className="mb-1.5 font-semibold">Paciente</p>
-                    <div className="flex items-center justify-between gap-4 rounded-control bg-fondo px-4 py-2">
-                        <p className="min-w-0 break-words">
-                            <span className="block text-lg font-semibold">
-                                {ficha.nombre}
-                            </span>
-                            <span className="text-tinta-suave tabular-nums">
-                                {telefonoLegible(ficha.telefono)}
-                            </span>
-                        </p>
-                        <button
-                            type="button"
-                            onClick={() => setFicha(null)}
-                            className={enlace}
-                        >
-                            Cambiar
-                        </button>
-                    </div>
+            <Error>{errores.hora}</Error>
+            {data.ficha ? (
+                <div className="flex flex-wrap items-center justify-between gap-4">
+                    <p className="min-w-0 break-words">
+                        <span className="block text-4xl font-medium tracking-[-0.03em] lg:text-6xl">
+                            {data.ficha.nombre}
+                        </span>
+                        <span className="mt-2 block text-xl text-suave tabular-nums lg:text-2xl">
+                            {telefonoLegible(data.ficha.telefono)}
+                        </span>
+                    </p>
+                    <Boton
+                        type="button"
+                        variante="velo"
+                        onClick={() => setData('ficha', null)}
+                    >
+                        Cambiar
+                    </Boton>
                 </div>
-            ) : nueva ? (
-                <fieldset className="grid gap-4">
-                    <div className="flex items-center justify-between">
-                        <legend className="float-left font-semibold">
-                            Ficha nueva
-                        </legend>
-                        <button
-                            type="button"
-                            onClick={() => setNueva(false)}
-                            className={enlace}
-                        >
-                            Buscar otra vez
-                        </button>
-                    </div>
+            ) : data.nueva ? (
+                <>
                     <Campo
                         nombre="nombre"
-                        etiqueta="Nombre y apellido"
+                        etiqueta="Nombre"
                         autoComplete="off"
                         autoFocus={data.nombre === ''}
                         value={data.nombre}
                         onChange={(e) => setData('nombre', e.target.value)}
-                        error={errors.nombre}
+                        error={errores.nombre}
                     />
                     <Campo
                         nombre="telefono"
-                        etiqueta="Teléfono"
+                        etiqueta="Celular"
                         type="tel"
                         autoComplete="off"
                         autoFocus={data.nombre !== ''}
                         value={data.telefono}
-                        onChange={(e) => {
-                            setData('telefono', e.target.value);
-                            setRepetidas([]);
-                        }}
-                        error={errors.telefono}
+                        onChange={(e) => setData('telefono', e.target.value)}
+                        error={errores.telefono}
                     />
                     {repetidas.length > 0 && (
-                        <div
-                            role="alert"
-                            className="rounded-control border-2 border-tinta px-4 py-3"
-                        >
-                            <p className="font-semibold">
-                                Ese teléfono ya tiene ficha. ¿Es la misma
-                                persona?
+                        <div role="alert" className="grid gap-3">
+                            <p className="text-xl font-medium lg:text-2xl">
+                                Ese celular ya tiene ficha.
                             </p>
-                            <ul className="my-2">
-                                {repetidas.map((otra) => (
-                                    <li key={otra.id}>
-                                        <button
-                                            type="button"
-                                            onClick={() => {
-                                                setFicha(otra);
-                                                setRepetidas([]);
-                                                enviar(false, otra);
-                                            }}
-                                            className={`${enlace} text-left break-words`}
-                                        >
-                                            Sí, anotar a {otra.nombre}
-                                        </button>
-                                    </li>
-                                ))}
-                            </ul>
+                            {repetidas.map((otra) => (
+                                <Boton
+                                    key={otra.id}
+                                    type="button"
+                                    variante="blanco"
+                                    className="min-w-0 break-words"
+                                    onClick={() => {
+                                        setData('ficha', otra);
+                                        enviar(false, otra);
+                                    }}
+                                >
+                                    Es {otra.nombre}
+                                </Boton>
+                            ))}
                             <Boton
                                 type="button"
-                                variante="secundario"
+                                variante="velo"
                                 onClick={() => enviar(true)}
                             >
-                                No, crear otra ficha
+                                Es otra persona
                             </Boton>
                         </div>
                     )}
-                </fieldset>
+                    <button
+                        type="button"
+                        className="enlace self-start"
+                        onClick={() => setData('nueva', false)}
+                    >
+                        Buscar ficha
+                    </button>
+                </>
             ) : (
                 <BuscarPaciente
                     error={
-                        errors.nombre || errors.paciente
-                            ? 'Elige un paciente o crea su ficha.'
+                        errores.nombre || errores.paciente
+                            ? 'Elige un paciente.'
                             : undefined
                     }
-                    onElegir={setFicha}
-                    onCrear={crear}
+                    onElegir={(ficha) => setData('ficha', ficha)}
+                    onCrear={(texto) => {
+                        const esTelefono = /^[\d\s().+-]+$/.test(texto);
+                        form.clearErrors();
+                        setData({
+                            ficha: null,
+                            nueva: true,
+                            nombre: esTelefono ? '' : texto,
+                            telefono: esTelefono ? texto : '',
+                        });
+                    }}
                 />
             )}
-            <fieldset>
-                <legend className="mb-2 font-semibold">Servicio</legend>
-                <div className="flex flex-wrap gap-1.5">
-                    {servicios.map((servicio) => (
-                        <label
-                            key={servicio.id}
-                            className="relative inline-flex min-h-12 max-w-full cursor-pointer items-center gap-2 rounded-control border border-borde px-3.5 py-1.5 hover:bg-fondo has-checked:border-tinta has-checked:bg-tinta has-checked:text-blanco has-focus-visible:outline-3 has-focus-visible:outline-offset-2 has-focus-visible:outline-accion"
-                        >
-                            <input
-                                type="radio"
-                                name="servicio"
-                                checked={data.servicio === servicio.id}
-                                onChange={() =>
-                                    setData('servicio', servicio.id)
-                                }
-                                className="absolute inset-0 cursor-pointer opacity-0"
-                            />
-                            <span className="min-w-0 font-semibold break-words">
-                                {servicio.nombre}
-                            </span>
-                            <span className="shrink-0 text-sm tabular-nums">
-                                {duracion(servicio.duracion)}
-                            </span>
-                        </label>
-                    ))}
-                </div>
-            </fieldset>
-            <ElegirHora
-                url={(desde) =>
-                    horas.url({
-                        query: { servicio: data.servicio, dia: desde },
-                    })
-                }
-                hoy={hoy}
-                dia={data.dia}
-                hora={data.hora}
-                version={version}
-                error={errors.hora}
-                onElegir={(otroDia, otraHora) => {
-                    form.clearErrors('hora');
-                    setData((datos) => ({
-                        ...datos,
-                        dia: otroDia,
-                        hora: otraHora,
-                    }));
-                }}
-            />
-            <div className="sticky bottom-0 -mx-5 mt-auto bg-blanco px-5 py-3 sm:-mx-8 sm:px-8">
+            {(data.ficha || (data.nueva && repetidas.length === 0)) && (
                 <Boton
+                    tamano="alto"
                     procesando={form.processing}
-                    className="min-h-14 w-full text-lg"
+                    className="mt-auto"
                 >
-                    {data.hora
-                        ? `Anotar, ${diaCorto(data.dia)} a las ${data.hora}`
-                        : 'Anotar cita'}
+                    Agendar
                 </Boton>
-            </div>
+            )}
         </form>
     );
 }

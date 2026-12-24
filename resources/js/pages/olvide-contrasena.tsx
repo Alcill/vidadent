@@ -2,18 +2,17 @@ import { Form } from '@inertiajs/react';
 import Boton from '@/components/Boton';
 import Campo from '@/components/Campo';
 import Enlace from '@/components/Enlace';
-import Titulo from '@/components/Titulo';
+import MarcoCuenta from '@/layouts/MarcoCuenta';
 import { login } from '@/routes';
 import { email } from '@/routes/password';
 
 export default function OlvideContrasena() {
     return (
-        <>
-            <Titulo titulo="Olvidé mi contraseña">
-                Te enviaremos un enlace para crear una nueva. También sirve si
-                siempre entraste con Google.
-            </Titulo>
-            <Form noValidate {...email.form()} className="mt-8 grid gap-5">
+        <MarcoCuenta
+            titulo="Contraseña nueva"
+            pie={<Enlace href={login()}>Volver</Enlace>}
+        >
+            <Form noValidate {...email.form()} className="alto formulario">
                 {({ errors, processing }) => (
                     <>
                         <Campo
@@ -24,13 +23,12 @@ export default function OlvideContrasena() {
                             required
                             error={errors.email}
                         />
-                        <Boton procesando={processing}>Enviar enlace</Boton>
+                        <Boton tamano="alto" procesando={processing}>
+                            Enviarme un enlace
+                        </Boton>
                     </>
                 )}
             </Form>
-            <p className="mt-8">
-                <Enlace href={login()}>Volver a ingresar</Enlace>
-            </p>
-        </>
+        </MarcoCuenta>
     );
 }

@@ -1,5 +1,5 @@
 import type { ComponentProps } from 'react';
-import { clasesEntrada, describir, Notas } from '@/components/Campo';
+import { clasesEtiqueta, describir, Notas } from '@/components/Campo';
 import { cn } from '@/lib/utils';
 
 type Props = Omit<ComponentProps<'select'>, 'name' | 'id'> & {
@@ -23,9 +23,7 @@ export default function Selector({
         <div>
             <label
                 htmlFor={nombre}
-                className={
-                    etiquetaOculta ? 'sr-only' : 'mb-1.5 block font-medium'
-                }
+                className={etiquetaOculta ? 'sr-only' : clasesEtiqueta}
             >
                 {etiqueta}
             </label>
@@ -34,7 +32,7 @@ export default function Selector({
                 name={nombre}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={describir(nombre, ayuda, error)}
-                className={cn(clasesEntrada, 'tabular-nums', className)}
+                className={cn('campo tabular-nums', className)}
                 {...props}
             />
             <Notas nombre={nombre} ayuda={ayuda} error={error} />

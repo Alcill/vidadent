@@ -1,27 +1,31 @@
 import { BotonEnlace } from '@/components/Boton';
 import Titulo from '@/components/Titulo';
+import Marco from '@/layouts/Marco';
 import { inicio } from '@/routes';
 
-const textos: Record<number, [string, string]> = {
+const textos: Record<number, [string, string?]> = {
     403: [
-        'No puedes entrar aquí',
-        'Es de otra cuenta, o el enlace ya no sirve.',
+        'Aquí no puedes entrar',
+        'El enlace es de otra cuenta o ya no sirve.',
     ],
-    404: ['No encontramos esa página', 'Revisa la dirección o vuelve atrás.'],
-    429: ['Demasiados intentos', 'Espera un minuto y vuelve a intentarlo.'],
-    500: ['Algo falló', 'Vuelve a intentarlo en unos minutos.'],
-    503: ['Estamos en mantenimiento', 'Vuelve a entrar en unos minutos.'],
+    404: ['Esa página no existe'],
+    429: ['Demasiados intentos', 'Espera un minuto y prueba otra vez.'],
+    500: ['Algo falló', 'Prueba otra vez en unos minutos.'],
+    503: ['En mantenimiento', 'Vuelve en unos minutos.'],
 };
 
 export default function PaginaError({ estado }: { estado: number }) {
     const [titulo, texto] = textos[estado] ?? textos[500];
 
     return (
-        <main className="grid min-h-dvh content-center justify-items-start px-5 sm:px-10">
-            <Titulo titulo={titulo}>{texto}</Titulo>
-            <BotonEnlace href={inicio()} className="mt-8">
-                Ir a mi inicio
+        <Marco lado={<Titulo>{titulo}</Titulo>}>
+            <p className="cifra hora-gigante" aria-hidden>
+                {estado}
+            </p>
+            {texto && <p className="mb-6 text-2xl lg:text-3xl">{texto}</p>}
+            <BotonEnlace href={inicio()} tamano="alto">
+                Ir al inicio
             </BotonEnlace>
-        </main>
+        </Marco>
     );
 }

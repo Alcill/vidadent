@@ -5,7 +5,8 @@ import Campo from '@/components/Campo';
 import type { Choque } from '@/components/DialogoChoque';
 import DialogoChoque from '@/components/DialogoChoque';
 import Selector from '@/components/Selector';
-import { fechaLarga, horas } from '@/lib/horas';
+import { horas } from '@/lib/horas';
+import { cn } from '@/lib/utils';
 import { crear } from '@/routes/bloqueos';
 
 const tipos = {
@@ -46,7 +47,7 @@ export default function FormularioBloqueo({ hoy }: Props) {
     return (
         <form
             noValidate
-            className="grid gap-5"
+            className="formulario flex-1 content-center"
             onSubmit={(e) => {
                 e.preventDefault();
                 enviar();
@@ -58,45 +59,45 @@ export default function FormularioBloqueo({ hoy }: Props) {
                 onCerrar={() => setChoque(null)}
                 onConfirmar={({ citas }) => enviar(citas.map((c) => c.id))}
             />
-            <fieldset>
-                <legend className="mb-1.5 font-medium">Qué bloqueas</legend>
-                <div className="flex flex-wrap gap-x-6">
-                    {Object.entries(tipos).map(([valor, texto]) => (
-                        <label
-                            key={valor}
-                            className="flex min-h-11 cursor-pointer items-center gap-2.5"
-                        >
-                            <input
-                                type="radio"
-                                name="tipo"
-                                value={valor}
-                                checked={data.tipo === valor}
-                                onChange={() =>
-                                    setData('tipo', valor as keyof typeof tipos)
-                                }
-                                className="size-5"
-                            />
-                            {texto}
-                        </label>
-                    ))}
-                </div>
-            </fieldset>
-            <div className="grid gap-5 sm:grid-cols-2">
+            <div
+                role="group"
+                aria-label="Qué bloqueas"
+                className="flex flex-wrap gap-2"
+            >
+                {Object.entries(tipos).map(([valor, texto]) => (
+                    <button
+                        key={valor}
+                        type="button"
+                        aria-pressed={data.tipo === valor}
+                        onClick={() =>
+                            setData('tipo', valor as keyof typeof tipos)
+                        }
+                        className="pildora"
+                    >
+                        {texto}
+                    </button>
+                ))}
+            </div>
+            <div
+                className={cn(
+                    'grid gap-5',
+                    data.tipo === 'dias' && 'sm:grid-cols-2',
+                )}
+            >
                 <Campo
                     nombre="fecha"
-                    etiqueta={data.tipo === 'dias' ? 'Primer día' : 'Fecha'}
+                    etiqueta={data.tipo === 'dias' ? 'Desde' : 'Día'}
                     type="date"
                     min={hoy}
                     value={data.fecha}
                     onChange={(e) => setData('fecha', e.target.value)}
                     required
-                    ayuda={fechaLarga(data.fecha)}
                     error={errors.fecha}
                 />
                 {data.tipo === 'dias' && (
                     <Campo
                         nombre="ultima_fecha"
-                        etiqueta="Último día"
+                        etiqueta="Hasta"
                         type="date"
                         min={data.fecha || hoy}
                         value={data.ultima_fecha}
@@ -104,7 +105,6 @@ export default function FormularioBloqueo({ hoy }: Props) {
                             setData('ultima_fecha', e.target.value)
                         }
                         required
-                        ayuda={fechaLarga(data.ultima_fecha)}
                         error={errors.ultima_fecha}
                     />
                 )}
@@ -141,14 +141,10 @@ export default function FormularioBloqueo({ hoy }: Props) {
                 maxLength={120}
                 value={data.motivo}
                 onChange={(e) => setData('motivo', e.target.value)}
-                ayuda="Por ejemplo, feriado. No escribas datos de pacientes."
                 error={errors.motivo}
             />
-            <Boton
-                procesando={form.processing}
-                className="sm:justify-self-start"
-            >
-                Crear bloqueo
+            <Boton tamano="medio" procesando={form.processing}>
+                Bloquear
             </Boton>
         </form>
     );

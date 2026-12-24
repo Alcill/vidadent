@@ -1,8 +1,8 @@
 import type { ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
 
-export const clasesEntrada =
-    'min-h-12 w-full rounded-control border border-borde bg-blanco px-3.5 text-base text-tinta aria-invalid:border-error';
+export const clasesEtiqueta =
+    'mb-2 block text-lg font-medium lg:text-xl [.alto_&]:lg:text-[1.75rem]';
 
 type Props = Omit<ComponentProps<'input'>, 'name' | 'id'> & {
     nombre: string;
@@ -29,10 +29,7 @@ export function Notas({
     return (
         <>
             {ayuda && (
-                <p
-                    id={`${nombre}-ayuda`}
-                    className="mt-1.5 text-sm text-tinta-suave"
-                >
+                <p id={`${nombre}-ayuda`} className="mt-2 text-suave">
                     {ayuda}
                 </p>
             )}
@@ -40,7 +37,7 @@ export function Notas({
                 <p
                     id={`${nombre}-error`}
                     role="alert"
-                    className="mt-1.5 text-sm font-medium text-error"
+                    className="mt-2 text-lg font-medium text-error"
                 >
                     {error}
                 </p>
@@ -59,7 +56,7 @@ export default function Campo({
 }: Props) {
     return (
         <div>
-            <label htmlFor={nombre} className="mb-1.5 block font-medium">
+            <label htmlFor={nombre} className={clasesEtiqueta}>
                 {etiqueta}
             </label>
             <input
@@ -67,11 +64,7 @@ export default function Campo({
                 name={nombre}
                 aria-invalid={error ? true : undefined}
                 aria-describedby={describir(nombre, ayuda, error)}
-                className={cn(
-                    clasesEntrada,
-                    'read-only:bg-fondo read-only:text-tinta-suave',
-                    className,
-                )}
+                className={cn('campo', className)}
                 {...props}
             />
             <Notas nombre={nombre} ayuda={ayuda} error={error} />

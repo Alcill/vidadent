@@ -2,21 +2,20 @@ import { Form } from '@inertiajs/react';
 import Boton from '@/components/Boton';
 import Campo from '@/components/Campo';
 import CampoClave from '@/components/CampoClave';
-import Titulo from '@/components/Titulo';
+import MarcoCuenta from '@/layouts/MarcoCuenta';
 import { update } from '@/routes/password';
 
 type Props = { email: string; token: string };
 
 export default function CambiarContrasena({ email, token }: Props) {
     return (
-        <>
-            <Titulo titulo="Crea una contraseña nueva" />
+        <MarcoCuenta titulo="Contraseña nueva">
             <Form
                 noValidate
                 {...update.form()}
                 transform={(datos) => ({ ...datos, token })}
                 resetOnError={['password', 'password_confirmation']}
-                className="mt-8 grid gap-5"
+                className="formulario"
             >
                 {({ errors, processing }) => (
                     <>
@@ -34,7 +33,7 @@ export default function CambiarContrasena({ email, token }: Props) {
                             etiqueta="Contraseña nueva"
                             autoComplete="new-password"
                             required
-                            ayuda="Al menos 8 caracteres. El personal del consultorio, al menos 12."
+                            ayuda="Al menos 8 caracteres, 12 si trabajas en el consultorio."
                             error={errors.password}
                         />
                         <CampoClave
@@ -44,12 +43,12 @@ export default function CambiarContrasena({ email, token }: Props) {
                             required
                             error={errors.password_confirmation}
                         />
-                        <Boton procesando={processing}>
-                            Guardar contraseña
+                        <Boton tamano="alto" procesando={processing}>
+                            Guardar
                         </Boton>
                     </>
                 )}
             </Form>
-        </>
+        </MarcoCuenta>
     );
 }

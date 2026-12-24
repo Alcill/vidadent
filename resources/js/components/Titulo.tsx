@@ -1,16 +1,22 @@
 import { Head } from '@inertiajs/react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, Ref } from 'react';
 
-type Props = { titulo: string; children?: ReactNode };
+type Props = { children: string; ref?: Ref<HTMLHeadingElement> };
 
-export default function Titulo({ titulo, children }: Props) {
+export default function Titulo({ children, ref }: Props) {
+    const letras = Math.max(5, ...children.split(' ').map((p) => p.length));
+
     return (
         <>
-            <Head title={titulo} />
-            <h1 className="text-3xl font-semibold tracking-tight">{titulo}</h1>
-            {children && (
-                <p className="mt-2 max-w-prose text-tinta-suave">{children}</p>
-            )}
+            <Head title={children} />
+            <h1
+                ref={ref}
+                tabIndex={-1}
+                className="titulo"
+                style={{ '--letras': letras } as CSSProperties}
+            >
+                {children}
+            </h1>
         </>
     );
 }

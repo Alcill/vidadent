@@ -35,16 +35,18 @@ export default function DialogoChoque({
             ref={dialogo}
             onClose={onCerrar}
             aria-labelledby="choque-titulo"
-            className="m-auto max-h-[calc(100dvh-2rem)] w-[min(36rem,calc(100%-2rem))] flex-col rounded-control bg-blanco p-5 text-tinta backdrop:bg-tinta/60 open:flex sm:p-8"
+            className="m-auto max-h-[calc(100dvh-2rem)] w-[min(40rem,calc(100%-2rem))] flex-col rounded-panel bg-panel p-5 text-texto shadow-[inset_0_1px_0_rgb(255_255_255/0.3)] backdrop:bg-[rgb(3_10_13/0.75)] open:flex sm:p-8"
         >
-            <h2 id="choque-titulo" className="text-2xl font-semibold">
+            <h2
+                id="choque-titulo"
+                className="text-3xl leading-tight font-medium tracking-[-0.03em]"
+            >
                 {total === 1
-                    ? 'Hay una cita reservada que choca'
-                    : `Hay ${total} citas reservadas que chocan`}
+                    ? 'Choca con una cita'
+                    : `Choca con ${total} citas`}
             </h2>
-            <p className="mt-2 text-tinta-suave">
-                Todavía no guardamos nada. Si guardas igual, las citas siguen en
-                pie y te toca avisar a cada paciente.
+            <p className="mt-2 text-lg">
+                Las citas siguen en pie. Tendrás que moverlas o cancelarlas.
             </p>
             <ul className="mt-5 min-h-0 overflow-y-auto border-y border-linea">
                 {choque?.citas.map((cita) => (
@@ -52,23 +54,22 @@ export default function DialogoChoque({
                         key={cita.id}
                         className="border-b border-linea py-3 last:border-b-0"
                     >
-                        <p className="font-semibold break-words">
+                        <p className="text-xl font-semibold break-words">
                             {cita.paciente}
                         </p>
-                        <p>{cita.servicio}</p>
-                        <p className="text-tinta-suave tabular-nums first-letter:uppercase">
+                        <p className="text-suave tabular-nums first-letter:uppercase">
                             {cita.cuando}
                         </p>
                     </li>
                 ))}
             </ul>
-            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row">
+            <div className="mt-6 flex flex-col-reverse gap-3 sm:flex-row sm:*:flex-1">
                 <Boton
                     type="button"
-                    variante="secundario"
+                    variante="velo"
                     onClick={() => dialogo.current?.close()}
                 >
-                    Volver sin guardar
+                    Volver
                 </Boton>
                 <Boton
                     type="button"

@@ -1,10 +1,10 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form } from '@inertiajs/react';
 import { useState } from 'react';
 import Boton from '@/components/Boton';
 import Campo from '@/components/Campo';
 import CampoClave from '@/components/CampoClave';
-import { clasesEnlace } from '@/components/Enlace';
-import Titulo from '@/components/Titulo';
+import Enlace from '@/components/Enlace';
+import MarcoCuenta from '@/layouts/MarcoCuenta';
 import { logout } from '@/routes';
 import { corregir } from '@/routes/correo';
 import { send } from '@/routes/verification';
@@ -13,36 +13,24 @@ export default function VerificarCorreo({ email }: { email: string }) {
     const [corrigiendo, setCorrigiendo] = useState(false);
 
     return (
-        <>
-            <Titulo titulo="Revisa tu correo">
-                Enviamos un enlace a{' '}
-                <strong className="break-words text-tinta">{email}</strong>.
-                Ábrelo para activar tu cuenta.
-            </Titulo>
-            <Form noValidate {...send.form()} className="mt-8">
-                {({ processing }) => (
-                    <Boton
-                        variante="secundario"
-                        procesando={processing}
-                        className="w-full sm:w-auto"
-                    >
-                        Enviar otro enlace
-                    </Boton>
-                )}
-            </Form>
+        <MarcoCuenta
+            titulo="Revisa tu correo"
+            pie={
+                <Enlace href={logout()} as="button">
+                    Salir
+                </Enlace>
+            }
+        >
             {corrigiendo ? (
                 <Form
                     noValidate
                     {...corregir.form()}
                     resetOnError={['clave_actual']}
                     onSuccess={() => setCorrigiendo(false)}
-                    className="mt-10 grid gap-5 border-t border-linea pt-8"
+                    className="alto formulario"
                 >
                     {({ errors, processing }) => (
                         <>
-                            <h2 className="text-xl font-semibold">
-                                Corrige tu correo
-                            </h2>
                             <Campo
                                 nombre="email"
                                 etiqueta="Correo"
@@ -57,41 +45,53 @@ export default function VerificarCorreo({ email }: { email: string }) {
                                 etiqueta="Contraseña"
                                 autoComplete="current-password"
                                 required
-                                ayuda="La que creaste al registrarte."
                                 error={errors.clave_actual}
                             />
-                            <Boton procesando={processing}>
-                                Guardar y enviar enlace
+                            <Boton tamano="alto" procesando={processing}>
+                                Enviar enlace
                             </Boton>
-                            <Boton
+                            <button
                                 type="button"
-                                variante="secundario"
+                                className="enlace justify-self-center"
                                 onClick={() => setCorrigiendo(false)}
                             >
-                                Cancelar
-                            </Boton>
+                                Volver
+                            </button>
                         </>
                     )}
                 </Form>
             ) : (
-                <p className="mt-8">
-                    ¿Está mal escrito?{' '}
-                    <button
-                        type="button"
-                        className={clasesEnlace}
-                        onClick={() => setCorrigiendo(true)}
-                    >
-                        Corregir correo
-                    </button>
-                </p>
+                <div className="grid flex-1 content-center gap-8">
+                    <p className="text-2xl leading-snug lg:text-4xl">
+                        Abre el enlace que enviamos a{' '}
+                        <strong className="font-semibold break-words text-blanco">
+                            {email}
+                        </strong>
+                        .
+                    </p>
+                    <div className="grid gap-3.5 sm:grid-cols-2">
+                        <Form noValidate {...send.form()} className="grid">
+                            {({ processing }) => (
+                                <Boton
+                                    variante="velo"
+                                    tamano="medio"
+                                    procesando={processing}
+                                >
+                                    Enviar otro
+                                </Boton>
+                            )}
+                        </Form>
+                        <Boton
+                            type="button"
+                            variante="velo"
+                            tamano="medio"
+                            onClick={() => setCorrigiendo(true)}
+                        >
+                            Corregir correo
+                        </Boton>
+                    </div>
+                </div>
             )}
-            <Link
-                href={logout()}
-                as="button"
-                className={`${clasesEnlace} mt-8`}
-            >
-                Salir
-            </Link>
-        </>
+        </MarcoCuenta>
     );
 }

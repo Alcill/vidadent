@@ -1,121 +1,118 @@
-import { Head, usePage } from '@inertiajs/react';
 import { BotonEnlace } from '@/components/Boton';
 import Cancelar from '@/components/cita/Cancelar';
 import CitaGrande from '@/components/cita/CitaGrande';
-import { mayuscula, partesDelDia } from '@/lib/citas';
+import Titulo from '@/components/Titulo';
+import MarcoPanel from '@/layouts/MarcoPanel';
+import { diaLargo, mayuscula, partesDelDia } from '@/lib/citas';
 import type { Cita } from '@/lib/citas';
-import { cn } from '@/lib/utils';
 import { reservar } from '@/routes';
 import { cancelar } from '@/routes/mis-citas';
 
-type Props = {
-    proximas: Cita[];
-    anteriores: Cita[];
-    telefono: string | null;
-    tope: number;
-};
+type Props = { proximas: Cita[]; anteriores: Cita[]; telefono: string | null };
 
 const estados: Record<Cita['estado'], string> = {
     reservada: 'Ya pasó',
     atendida: 'Atendida',
     cancelada: 'Cancelada',
-    no_asistio: 'No asististe',
+    no_asistio: 'No fuiste',
 };
 
-const subtitulo = 'text-2xl font-semibold tracking-tight';
-
-export default function MisCitas({
-    proximas,
-    anteriores,
-    telefono,
-    tope,
-}: Props) {
-    const { usuario } = usePage().props;
+export default function MisCitas({ proximas, anteriores, telefono }: Props) {
+    const [sigue, ...otras] = proximas;
 
     return (
-        <>
-            <Head title="Mis citas" />
-            <div className="mb-10 flex flex-wrap items-end justify-between gap-x-10 gap-y-6">
-                <div>
-                    <h1 className="font-titular text-[clamp(2.5rem,7vw,4.5rem)] leading-none tracking-[-0.03em]">
-                        Mis citas
-                    </h1>
-                    <p className="mt-3 text-lg text-tinta-suave">
-                        Hola, {usuario?.nombre}.
+        <MarcoPanel
+            lado={
+                <>
+                    <Titulo>Mis citas</Titulo>
+                    {otras.map((cita) => (
+                        <section
+                            key={cita.id}
+                            aria-label={mayuscula(diaLargo(cita.dia))}
+                            className="mt-4 grid gap-4 max-lg:hidden lg:mt-auto"
+                        >
+                            <OtraCita cita={cita} telefono={telefono} />
+                        </section>
+                    ))}
+                </>
+            }
+        >
+            {sigue ? (
+                <>
+                    <CitaGrande cita={sigue} />
+                    <Cancelar
+                        key={sigue.id}
+                        cita={sigue}
+                        url={cancelar.url(sigue.id)}
+                        telefono={telefono}
+                    />
+                </>
+            ) : (
+                <div className="grid flex-1 content-center gap-8 py-6">
+                    <p className="text-4xl font-medium tracking-[-0.03em] lg:text-6xl">
+                        No tienes citas.
                     </p>
-                </div>
-                {proximas.length < tope ? (
-                    <BotonEnlace
-                        href={reservar()}
-                        className="min-h-14 w-full px-7 text-lg sm:w-auto"
-                    >
-                        Agendar una cita
+                    <BotonEnlace href={reservar()} tamano="alto">
+                        Agendar cita
                     </BotonEnlace>
-                ) : (
-                    <p className="max-w-xs text-tinta-suave">
-                        Tienes {tope} citas pendientes, el máximo. Cancela una
-                        para reservar otra.
-                    </p>
-                )}
-            </div>
-            <section aria-labelledby="proximas">
-                <h2 id="proximas" className={cn(subtitulo, 'mb-4')}>
-                    Próximas
-                </h2>
-                {proximas.length === 0 ? (
-                    <p className="border-t-2 border-tinta py-6 text-lg">
-                        No tienes citas reservadas.
-                    </p>
-                ) : (
-                    <ul className="sobre-tinta rounded-control bg-tinta px-5 text-blanco sm:px-10">
-                        {proximas.map((cita) => (
+                </div>
+            )}
+            {otras.map((cita) => (
+                <section
+                    key={cita.id}
+                    aria-label={mayuscula(diaLargo(cita.dia))}
+                    className="mt-8 grid gap-4 border-t border-linea pt-6 lg:hidden"
+                >
+                    <OtraCita cita={cita} telefono={telefono} />
+                </section>
+            ))}
+            {anteriores.length > 0 && (
+                <details className="mt-3">
+                    <summary className="enlace">Anteriores</summary>
+                    <ul className="mt-2 grid gap-1.5">
+                        {anteriores.map((cita) => (
                             <li
                                 key={cita.id}
-                                className="grid gap-8 border-tinta-media py-9 not-first:border-t sm:py-12 md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] md:items-end"
+                                className="fila grid-cols-[minmax(0,1fr)_auto] gap-x-4"
                             >
-                                <CitaGrande cita={cita} />
-                                <Cancelar
-                                    cita={cita}
-                                    url={cancelar.url(cita.id)}
-                                    telefono={telefono}
-                                />
+                                <span className="text-lg font-semibold break-words lg:text-xl">
+                                    {cita.servicio}
+                                </span>
+                                <span className="row-span-2 text-right">
+                                    {estados[cita.estado]}
+                                </span>
+                                <span className="text-suave tabular-nums">
+                                    {mayuscula(diaLargo(cita.dia))} de{' '}
+                                    {partesDelDia(cita.dia).ano}, {cita.hora}
+                                </span>
                             </li>
                         ))}
                     </ul>
-                )}
-            </section>
-            {anteriores.length > 0 && (
-                <section aria-labelledby="anteriores" className="mt-16">
-                    <h2 id="anteriores" className={cn(subtitulo, 'mb-4')}>
-                        Anteriores
-                    </h2>
-                    <ul className="border-t-2 border-tinta">
-                        {anteriores.map((cita) => {
-                            const { semana, numero, mes, ano } = partesDelDia(
-                                cita.dia,
-                            );
-
-                            return (
-                                <li
-                                    key={cita.id}
-                                    className="grid grid-cols-[minmax(0,1fr)_auto] gap-x-4 border-b border-linea py-4 text-lg sm:grid-cols-[minmax(0,2fr)_minmax(0,3fr)_8rem]"
-                                >
-                                    <span className="font-semibold break-words">
-                                        {cita.servicio}
-                                    </span>
-                                    <span className="col-start-1 row-start-2 text-tinta-suave tabular-nums sm:col-start-2 sm:row-start-1">
-                                        {mayuscula(semana)} {numero} de {mes} de{' '}
-                                        {ano}, {cita.hora}
-                                    </span>
-                                    <span className="text-right">
-                                        {estados[cita.estado]}
-                                    </span>
-                                </li>
-                            );
-                        })}
-                    </ul>
-                </section>
+                </details>
             )}
+        </MarcoPanel>
+    );
+}
+
+function OtraCita({ cita, telefono }: { cita: Cita; telefono: string | null }) {
+    return (
+        <>
+            <p>
+                <span className="block text-2xl font-medium lg:text-3xl">
+                    {mayuscula(diaLargo(cita.dia))}
+                </span>
+                <span className="cifra my-3 block text-7xl lg:text-8xl">
+                    {cita.hora}
+                </span>
+                <span className="block text-xl break-words text-suave lg:text-2xl">
+                    {cita.servicio}
+                </span>
+            </p>
+            <Cancelar
+                cita={cita}
+                url={cancelar.url(cita.id)}
+                telefono={telefono}
+            />
         </>
     );
 }

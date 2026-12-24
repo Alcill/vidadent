@@ -1,34 +1,31 @@
 import { Link } from '@inertiajs/react';
 import type { Ahora, Dia, Parte, Tramo } from '@/lib/agenda';
-import { cierreDe, hora, minutosLibres, partesDe } from '@/lib/agenda';
+import { cierreDe, partesDe } from '@/lib/agenda';
 import { mayuscula, partesDelDia } from '@/lib/citas';
-import { duracion } from '@/lib/horas';
 import { cn } from '@/lib/utils';
 import { agenda } from '@/routes';
 
 type Props = { dias: Dia[]; rango: Tramo; ahora: Ahora };
 
-function resumen(dia: Dia, rango: Tramo): string {
-    const { citas } = dia;
+function resumen(dia: Dia): string {
+    const total = dia.citas.length;
     const cierre = cierreDe(dia);
 
-    if (citas.length === 0) {
-        return cierre === 'sin-horario'
-            ? 'Cerrado'
-            : cierre === 'bloqueado'
-              ? 'Bloqueado'
-              : 'Sin citas';
+    if (total > 0) {
+        return `${total} ${total === 1 ? 'cita' : 'citas'}`;
     }
 
-    const libres = minutosLibres(dia, rango);
-
-    return `${citas.length} ${citas.length === 1 ? 'cita' : 'citas'}, desde ${hora(citas[0].inicio)}${libres > 0 ? `, ${duracion(libres)} libres` : ', lleno'}`;
+    return cierre === 'sin-horario'
+        ? 'Cerrado'
+        : cierre === 'bloqueado'
+          ? 'Bloqueado'
+          : 'Libre';
 }
 
 const colores: Record<Parte['tipo'], string> = {
-    cita: 'bg-tinta',
-    libre: 'bg-blanco',
-    bloqueo: 'bg-niebla',
+    cita: 'bg-[#8fc4d2]',
+    libre: 'bg-velo',
+    bloqueo: 'rayado',
     descanso: 'bg-transparent',
 };
 
@@ -36,37 +33,37 @@ export default function SemanaEnTiras({ dias, rango, ahora }: Props) {
     const largo = rango.fin - rango.inicio;
 
     return (
-        <ul className="mt-3 border-t border-linea lg:hidden">
+        <ul className="filas">
             {dias.map((dia) => {
                 const { numero, semana } = partesDelDia(dia.fecha);
                 const esHoy = dia.fecha === ahora.fecha;
+                const paso = dia.fecha < ahora.fecha;
 
                 return (
-                    <li key={dia.fecha} className="border-b border-linea">
+                    <li key={dia.fecha}>
                         <Link
                             href={agenda({ query: { dia: dia.fecha } })}
-                            className="grid grid-cols-[4rem_minmax(0,1fr)] items-center gap-x-3 py-3.5 active:bg-blanco"
+                            aria-current={esHoy ? 'date' : undefined}
+                            className="fila grid-cols-[3.25rem_minmax(0,1fr)] gap-x-3 py-3"
                         >
                             <span
                                 className={cn(
-                                    'font-titular text-5xl leading-none tracking-[-0.04em] tabular-nums',
-                                    dia.fecha < ahora.fecha &&
-                                        'text-tinta-suave',
+                                    'text-[2.75rem] leading-none font-light tracking-[-0.06em] tabular-nums',
+                                    paso && 'text-tenue',
                                 )}
                             >
                                 {numero}
                             </span>
                             <span className="min-w-0">
-                                <span className="block text-lg leading-tight font-semibold">
-                                    {mayuscula(semana)}
-                                    {esHoy && ', hoy'}
-                                </span>
-                                <span className="block text-tinta-suave tabular-nums">
-                                    {resumen(dia, rango)}
+                                <span className="flex items-baseline justify-between gap-3">
+                                    <span className="text-xl font-semibold">
+                                        {esHoy ? 'Hoy' : mayuscula(semana)}
+                                    </span>
+                                    <span>{resumen(dia)}</span>
                                 </span>
                                 <span
                                     aria-hidden
-                                    className="relative mt-2 flex h-5"
+                                    className="mt-1.5 flex h-4 gap-px"
                                 >
                                     {partesDe(dia, rango).map((parte) => (
                                         <span
@@ -75,18 +72,13 @@ export default function SemanaEnTiras({ dias, rango, ahora }: Props) {
                                                 width: `${((parte.fin - parte.inicio) * 100) / largo}%`,
                                             }}
                                             className={cn(
-                                                'h-full',
+                                                'rounded-[3px]',
+                                                colores[parte.tipo],
                                                 parte.tipo === 'cita' &&
-                                                    'pr-px',
+                                                    esHoy &&
+                                                    'bg-blanco',
                                             )}
-                                        >
-                                            <span
-                                                className={cn(
-                                                    'block h-full',
-                                                    colores[parte.tipo],
-                                                )}
-                                            />
-                                        </span>
+                                        />
                                     ))}
                                 </span>
                             </span>

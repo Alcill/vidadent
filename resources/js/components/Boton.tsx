@@ -2,33 +2,30 @@ import { Link } from '@inertiajs/react';
 import type { ComponentProps } from 'react';
 import { cn } from '@/lib/utils';
 
-type Variante = 'principal' | 'secundario';
-
-const base =
-    'inline-flex min-h-12 items-center justify-center gap-2 rounded-control px-5 text-base font-semibold transition-[background-color,transform] duration-150 ease-salida active:scale-[0.98] disabled:pointer-events-none disabled:opacity-60 motion-reduce:transform-none';
-
-const variantes: Record<Variante, string> = {
-    principal: 'bg-accion text-blanco hover:bg-accion-fuerte',
-    secundario: 'border border-borde bg-blanco text-tinta hover:bg-fondo',
+type Estilo = {
+    variante?: 'azul' | 'blanco' | 'velo';
+    tamano?: 'alto' | 'medio';
 };
 
 export function clasesBoton(
-    variante: Variante = 'principal',
+    { variante = 'azul', tamano }: Estilo = {},
     className?: string,
 ): string {
-    return cn(base, variantes[variante], className);
+    return cn(
+        'boton',
+        `boton-${variante}`,
+        tamano && `boton-${tamano}`,
+        className,
+    );
 }
 
-type Props = ComponentProps<'button'> & {
-    variante?: Variante;
-    procesando?: boolean;
-};
+type Props = ComponentProps<'button'> & Estilo & { procesando?: boolean };
 
 export default function Boton({
     variante,
+    tamano,
     procesando = false,
     className,
-    children,
     ...props
 }: Props) {
     return (
@@ -36,18 +33,41 @@ export default function Boton({
             type="submit"
             disabled={procesando}
             aria-busy={procesando}
-            className={clasesBoton(variante, className)}
+            className={clasesBoton({ variante, tamano }, className)}
             {...props}
-        >
-            {procesando ? 'Un momento' : children}
-        </button>
+        />
     );
 }
 
 export function BotonEnlace({
     variante,
+    tamano,
     className,
     ...props
-}: ComponentProps<typeof Link> & { variante?: Variante }) {
-    return <Link className={clasesBoton(variante, className)} {...props} />;
+}: ComponentProps<typeof Link> & Estilo) {
+    return (
+        <Link
+            className={clasesBoton({ variante, tamano }, className)}
+            {...props}
+        />
+    );
+}
+
+export function BotonWhatsapp({
+    variante,
+    tamano,
+    className,
+    children = 'WhatsApp',
+    ...props
+}: ComponentProps<'a'> & Estilo) {
+    return (
+        <a
+            target="_blank"
+            rel="noreferrer"
+            className={clasesBoton({ variante, tamano }, className)}
+            {...props}
+        >
+            {children}
+        </a>
+    );
 }

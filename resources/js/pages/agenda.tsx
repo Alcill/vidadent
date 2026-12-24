@@ -1,29 +1,28 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head } from '@inertiajs/react';
+import type { CSSProperties } from 'react';
 import { useState } from 'react';
-import Anotar from '@/components/agenda/Anotar';
-import CitaAbierta from '@/components/agenda/CitaAbierta';
-import LineaDelDia from '@/components/agenda/LineaDelDia';
-import NavegarFechas from '@/components/agenda/NavegarFechas';
-import Pendientes from '@/components/agenda/Pendientes';
-import QuienViene from '@/components/agenda/QuienViene';
-import Boton from '@/components/Boton';
-import { clasesEnlace } from '@/components/Enlace';
-import Hoja from '@/components/Hoja';
-import MarcoOdontologo from '@/layouts/MarcoOdontologo';
+import Elegida from '@/components/agenda/Elegida';
+import HorasLibres from '@/components/agenda/HorasLibres';
+import IrAFecha from '@/components/agenda/IrAFecha';
+import {
+    FilaBloqueo,
+    FilaCita,
+    useNuevas,
+} from '@/components/agenda/ListaDelDia';
+import MarcoPanel from '@/layouts/MarcoPanel';
 import { useActualizar } from '@/lib/actualizar';
 import type {
     Ahora,
     Avisar,
-    CitaAbierta as DatosCita,
+    Bloqueo,
+    CitaAbierta,
     CitaConDia,
     Dia,
     Lista,
 } from '@/lib/agenda';
-import { cierreDe, hora, rangoDe } from '@/lib/agenda';
-import { diaLargo, mayuscula, partesDelDia } from '@/lib/citas';
-import type { Servicio } from '@/lib/citas';
-import { usePanel } from '@/lib/panel';
-import { horarios } from '@/routes';
+import { cierreDe, hora, horasLibres, sumarDias } from '@/lib/agenda';
+import { mayuscula, partesDelDia } from '@/lib/citas';
+import { agenda } from '@/routes';
 
 type Props = {
     ahora: Ahora;
@@ -31,34 +30,31 @@ type Props = {
     dia: Dia;
     porResolver: Lista;
     sinMarcar: Lista;
-    cita: DatosCita | null;
-    servicios: Servicio[];
+    cita: CitaAbierta | null;
     avisar: Avisar | null;
 };
 
+type Vista = 'dia' | 'libres' | 'resolver' | 'marcar' | 'canceladas';
+
 const vivas = ['ahora', 'proximas', 'dia', 'porResolver', 'sinMarcar', 'cita'];
+const POCAS = 4;
 
-function mensaje(dia: Dia, pasado: boolean): string | null {
-    const cierre = cierreDe(dia);
-    const { semana } = partesDelDia(dia.fecha);
-
-    if (cierre === 'sin-horario') {
-        return `Cerrado. Los ${semana.replace(/o$/, 'os')} no atiendes.`;
+function relacion(fecha: string, hoy: string): string {
+    if (fecha === hoy) {
+        return 'Hoy, ';
     }
+
+    return fecha === sumarDias(hoy, 1) ? 'Mañana, ' : '';
+}
+
+function vacio(dia: Dia): string | null {
+    const cierre = cierreDe(dia);
 
     if (cierre === 'bloqueado') {
-        const motivo = dia.bloqueos.find((b) => b.motivo)?.motivo;
-
-        return `Bloqueado todo el día.${motivo ? ` ${motivo}.` : ''}`;
-    }
-
-    if (dia.citas.length > 0) {
         return null;
     }
 
-    return pasado
-        ? 'No hubo citas.'
-        : 'Sin citas. Toca una hora para anotar la primera.';
+    return cierre === 'sin-horario' ? 'Cerrado' : 'Sin citas';
 }
 
 export default function Agenda({
@@ -68,171 +64,201 @@ export default function Agenda({
     porResolver,
     sinMarcar,
     cita,
-    servicios,
     avisar,
 }: Props) {
-    const panel = usePanel();
     const sinConexion = useActualizar(vivas);
-    const [tocada, setTocada] = useState<CitaConDia | null>(cita);
-    const [ultimaHora, setUltimaHora] = useState(panel.anotar ?? '');
-    const [veces, setVeces] = useState(0);
+    const nuevas = useNuevas(dia);
+    const [elegida, setElegida] = useState<Vista>('dia');
 
     const esHoy = dia.fecha === ahora.fecha;
-    const pasado = dia.fecha < ahora.fecha;
-    const cierre = cierreDe(dia);
-    const rango = cierre && dia.citas.length === 0 ? null : rangoDe([dia]);
-    const aviso = mensaje(dia, pasado);
-    const basica =
-        tocada && (panel.cita === null || String(tocada.id) === panel.cita)
-            ? tocada
-            : cita;
-    const detalle = cita && cita.id === basica?.id ? cita : null;
-
-    if (cita && cita !== tocada) {
-        setTocada(cita);
-    }
-
-    const abrir = (otra: CitaConDia) => {
-        setTocada(otra);
-        panel.abrirCita(otra);
-    };
-    const anotar = (cuando = '') => {
-        setUltimaHora(cuando);
-        setVeces(veces + 1);
-        panel.abrirAnotar(cuando);
-    };
     const { semana, numero, mes } = partesDelDia(dia.fecha);
+    const otroMes = mes !== partesDelDia(ahora.fecha).mes;
+    const antes = relacion(dia.fecha, ahora.fecha);
+    const titulo = `${antes}${antes ? semana : mayuscula(semana)} ${numero}${otroMes ? ` de ${mes}` : ''}`;
+
+    const filas = [
+        ...dia.citas.map((c) => ({ inicio: c.inicio, cita: c })),
+        ...dia.bloqueos
+            .filter((b) =>
+                dia.tramos.some((t) => t.inicio < b.fin && b.inicio < t.fin),
+            )
+            .map((bloqueo): { inicio: number; bloqueo: Bloqueo } => ({
+                inicio: bloqueo.inicio,
+                bloqueo,
+            })),
+    ].toSorted((a, b) => a.inicio - b.inicio);
+    const libres =
+        dia.fecha < ahora.fecha
+            ? []
+            : horasLibres(dia, esHoy ? ahora.minuto : 0);
+    const juntos = filas.length <= POCAS;
+
+    const vistas: { vista: Vista; texto: string; hay: boolean }[] = [
+        {
+            vista: 'resolver',
+            texto: `Por resolver, ${porResolver.total}`,
+            hay: porResolver.total > 0,
+        },
+        {
+            vista: 'marcar',
+            texto: `Falta marcar, ${sinMarcar.total}`,
+            hay: sinMarcar.total > 0,
+        },
+        {
+            vista: 'libres',
+            texto: 'Horas libres',
+            hay: libres.length > 0 && !juntos,
+        },
+        {
+            vista: 'canceladas',
+            texto: `Canceladas, ${dia.canceladas.length}`,
+            hay: dia.canceladas.length > 0,
+        },
+    ];
+    const visibles = vistas.filter(({ hay }) => hay);
+    const vista = visibles.some((v) => v.vista === elegida) ? elegida : 'dia';
+    const listas: Partial<Record<Vista, CitaConDia[]>> = {
+        resolver: porResolver.citas,
+        marcar: sinMarcar.citas,
+        canceladas: dia.canceladas.map((c) => ({ ...c, dia: dia.fecha })),
+        dia: dia.citas.length + libres.length === 0 ? proximas : undefined,
+    };
+    const llegada = dia.citas.find(({ id }) => id === nuevas[0]);
+    const resto =
+        vista === 'resolver'
+            ? porResolver.total - porResolver.citas.length
+            : vista === 'marcar'
+              ? sinMarcar.total - sinMarcar.citas.length
+              : 0;
 
     return (
-        <MarcoOdontologo
-            onAnotar={() => anotar()}
-            columna={
-                <QuienViene
-                    otroDia={dia.fecha !== ahora.fecha}
-                    proximas={proximas}
-                    ahora={ahora}
-                    onAbrir={abrir}
-                />
-            }
-        >
-            <Head title={`Agenda, ${semana} ${numero}`} />
-            <NavegarFechas
-                vista="dia"
-                fecha={dia.fecha}
-                hoy={ahora.fecha}
-                titulo={`${esHoy ? 'Hoy, ' : ''}${esHoy ? semana : mayuscula(semana)} ${numero} de ${mes}`}
-                accion={
-                    <Boton
-                        id="anotar"
-                        type="button"
-                        onClick={() => anotar()}
-                        className="min-h-14 px-6 text-lg max-lg:hidden"
-                    >
-                        Anotar cita
-                    </Boton>
-                }
-            />
-            {sinConexion && (
-                <p role="status" className="mt-1 font-medium">
-                    Sin conexión. Esto es de las {hora(ahora.minuto)}.
-                </p>
-            )}
-            <Pendientes
-                tipo="resolver"
-                lista={porResolver}
-                hoy={ahora.fecha}
-                onAbrir={abrir}
-            />
-            <Pendientes
-                tipo="marcar"
-                lista={sinMarcar}
-                hoy={ahora.fecha}
-                onAbrir={abrir}
-            />
-            {aviso && (
-                <p className="mt-6 max-w-xl text-2xl font-semibold text-balance">
-                    {aviso}
-                </p>
-            )}
-            {cierre && (
-                <Link
-                    href={horarios()}
-                    className={`${clasesEnlace} mt-2 inline-flex min-h-11 items-center text-tinta`}
-                >
-                    Revisar días y bloqueos
-                </Link>
-            )}
-            {rango && (
-                <div className="mt-4">
-                    <LineaDelDia
-                        dia={dia}
-                        rango={rango}
-                        minuto={esHoy ? ahora.minuto : null}
-                        pasado={pasado}
-                        irAAhora={porResolver.total === 0}
-                        onAbrir={(otra) => abrir({ ...otra, dia: dia.fecha })}
-                        onAnotar={(minuto) => anotar(hora(minuto))}
-                    />
-                </div>
-            )}
-            {dia.canceladas.length > 0 && (
-                <section className="mt-10">
-                    <h2 className="text-lg font-semibold">Canceladas</h2>
-                    <ul className="mt-2 border-t border-linea">
-                        {dia.canceladas.map((otra) => (
-                            <li key={otra.id} className="border-b border-linea">
-                                <button
-                                    type="button"
-                                    id={`cita-${otra.id}`}
-                                    onClick={() =>
-                                        abrir({ ...otra, dia: dia.fecha })
-                                    }
-                                    className="flex min-h-12 w-full items-baseline gap-4 px-3 py-2.5 text-left text-tinta-suave hover:underline sm:px-4"
-                                >
-                                    <span className="font-medium tabular-nums line-through">
-                                        {hora(otra.inicio)}
-                                    </span>
-                                    <span className="min-w-0 break-words">
-                                        {otra.paciente}, {otra.servicio}
-                                    </span>
-                                </button>
-                            </li>
-                        ))}
-                    </ul>
-                </section>
-            )}
-
-            <Hoja
-                abierta={panel.cita !== null}
-                titulo="Cita"
-                onCerrar={panel.cerrar}
-            >
-                {basica && (
-                    <CitaAbierta
-                        key={basica.id}
-                        basica={basica}
-                        cita={detalle}
+        <MarcoPanel
+            className="marco-hoy"
+            lado={
+                cita ? (
+                    <Elegida
+                        key={cita.id}
+                        cita={cita}
+                        sigue={cita.id === proximas[0]?.id}
+                        porResolver={
+                            porResolver.citas.some((c) => c.id === cita.id) ||
+                            dia.citas.some(
+                                (c) => c.id === cita.id && c.porResolver,
+                            )
+                        }
                         avisar={avisar}
                         ahora={ahora}
                     />
+                ) : (
+                    <p className="titulo max-lg:hidden">
+                        {vacio(dia) ?? 'Cerrado'}
+                    </p>
+                )
+            }
+        >
+            <Head title={titulo} />
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-x-4 gap-y-3 lg:mb-4">
+                <h1 className="text-[1.75rem] leading-tight font-semibold tracking-[-0.03em] lg:text-[min(2.375rem,2.65vw)] lg:font-medium">
+                    {titulo}
+                </h1>
+                <IrAFecha
+                    fecha={dia.fecha}
+                    salto={1}
+                    url={(otro) => agenda.url({ query: { dia: otro } })}
+                />
+            </div>
+            {sinConexion && (
+                <p role="status" className="mb-3 font-medium text-alerta">
+                    Sin conexión desde las {hora(ahora.minuto)}.
+                </p>
+            )}
+            {visibles.length > 0 && (
+                <div className="mb-3 flex flex-wrap gap-2">
+                    {visibles.map((opcion) => (
+                        <button
+                            key={opcion.vista}
+                            type="button"
+                            aria-pressed={vista === opcion.vista}
+                            onClick={() =>
+                                setElegida(
+                                    vista === opcion.vista
+                                        ? 'dia'
+                                        : opcion.vista,
+                                )
+                            }
+                            className="pildora"
+                        >
+                            {opcion.texto}
+                        </button>
+                    ))}
+                </div>
+            )}
+            <p role="status" className="sr-only">
+                {llegada &&
+                    `Cita nueva a las ${hora(llegada.inicio)}, ${llegada.paciente}.`}
+            </p>
+            {vista === 'dia' && filas.length > 0 && (
+                <ul
+                    aria-label="Citas del día"
+                    className="filas"
+                    style={
+                        {
+                            '--filas': filas.length,
+                            '--fijo': visibles.length ? '21rem' : '17.4rem',
+                        } as CSSProperties
+                    }
+                >
+                    {filas.map((fila) =>
+                        'cita' in fila ? (
+                            <li key={`cita-${fila.cita.id}`}>
+                                <FilaCita
+                                    cita={{ ...fila.cita, dia: dia.fecha }}
+                                    ahora={ahora}
+                                    elegida={fila.cita.id === cita?.id}
+                                    nueva={nuevas.includes(fila.cita.id)}
+                                />
+                            </li>
+                        ) : (
+                            <li key={`bloqueo-${fila.bloqueo.id}`}>
+                                <FilaBloqueo bloqueo={fila.bloqueo} />
+                            </li>
+                        ),
+                    )}
+                </ul>
+            )}
+            {vista === 'dia' && dia.citas.length === 0 && vacio(dia) && (
+                <p className="mt-2 mb-6 text-4xl font-medium tracking-[-0.03em] lg:sr-only">
+                    {vacio(dia)}
+                </p>
+            )}
+            {(vista === 'libres' || (vista === 'dia' && juntos)) &&
+                libres.length > 0 && (
+                    <div className={vista === 'dia' ? 'mt-5' : ''}>
+                        <HorasLibres
+                            dia={dia.fecha}
+                            horas={libres}
+                            citas={vista === 'dia' ? filas.length : 0}
+                        />
+                    </div>
                 )}
-            </Hoja>
-            <Hoja
-                abierta={panel.anotar !== null}
-                titulo="Anotar una cita"
-                onCerrar={panel.cerrar}
-            >
-                {(panel.anotar !== null || veces > 0) && (
-                    <Anotar
-                        key={veces}
-                        servicios={servicios}
-                        dia={pasado ? ahora.fecha : dia.fecha}
-                        hora={ultimaHora}
-                        hoy={ahora.fecha}
-                    />
-                )}
-            </Hoja>
-            <p className="sr-only">{mayuscula(diaLargo(dia.fecha))}</p>
-        </MarcoOdontologo>
+            {vista === 'dia' && listas.dia && listas.dia.length > 0 && (
+                <h2 className="mt-5 mb-3 text-xl text-suave">Sigue</h2>
+            )}
+            {listas[vista] && (
+                <ul className="filas">
+                    {listas[vista].map((otra) => (
+                        <li key={otra.id}>
+                            <FilaCita
+                                cita={otra}
+                                ahora={ahora}
+                                elegida={otra.id === cita?.id}
+                                conDia={vista !== 'canceladas'}
+                            />
+                        </li>
+                    ))}
+                </ul>
+            )}
+            {resto > 0 && <p className="mt-3">Y {resto} más.</p>}
+        </MarcoPanel>
     );
 }

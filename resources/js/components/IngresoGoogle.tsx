@@ -4,7 +4,10 @@ import { ir } from '@/routes/google';
 export default function IngresoGoogle({ texto }: { texto: string }) {
     return (
         <div className="mb-6">
-            <a href={ir.url()} className={clasesBoton('secundario', 'w-full')}>
+            <a
+                href={ir.url()}
+                className={clasesBoton({ variante: 'blanco' }, 'w-full')}
+            >
                 <svg viewBox="0 0 48 48" className="size-5" aria-hidden>
                     <path
                         fill="#EA4335"
@@ -25,7 +28,6 @@ export default function IngresoGoogle({ texto }: { texto: string }) {
                 </svg>
                 {texto}
             </a>
-            <p className="mt-6 text-tinta-suave">O usa tu correo.</p>
         </div>
     );
 }

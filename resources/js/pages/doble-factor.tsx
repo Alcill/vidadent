@@ -1,7 +1,9 @@
-import { Form } from '@inertiajs/react';
+import { Form, Link, usePage } from '@inertiajs/react';
 import Boton from '@/components/Boton';
 import Campo from '@/components/Campo';
 import Titulo from '@/components/Titulo';
+import MarcoPanel from '@/layouts/MarcoPanel';
+import { logout } from '@/routes';
 import {
     confirm,
     disable,
@@ -18,15 +20,19 @@ type Props = {
 
 function Codigos({ codigos }: { codigos: string[] }) {
     return (
-        <section className="mt-8">
-            <h2 className="text-xl font-semibold">Códigos de respaldo</h2>
-            <p className="mt-2 max-w-prose">
-                Guárdalos en un lugar seguro. Cada uno sirve una vez, si pierdes
-                el celular. No los volveremos a mostrar.
+        <section className="mb-8">
+            <h2 className="text-[1.75rem] font-semibold tracking-[-0.02em]">
+                Códigos de respaldo
+            </h2>
+            <p className="mt-2 text-lg">
+                Guárdalos ahora, no se muestran otra vez. Cada uno sirve una
+                vez, si pierdes el celular.
             </p>
-            <ul className="mt-5 grid w-fit gap-x-10 gap-y-2 rounded-control bg-blanco p-5 font-mono sm:grid-cols-2">
+            <ul className="mt-5 grid gap-x-10 gap-y-2 rounded-fila bg-[rgb(0_0_0/0.3)] p-5 font-mono text-lg sm:grid-cols-2">
                 {codigos.map((codigo) => (
-                    <li key={codigo}>{codigo}</li>
+                    <li key={codigo} className="break-all">
+                        {codigo}
+                    </li>
                 ))}
             </ul>
         </section>
@@ -35,24 +41,26 @@ function Codigos({ codigos }: { codigos: string[] }) {
 
 function Configurar({ qr, clave }: { qr: string; clave: string }) {
     return (
-        <div className="mt-8 grid gap-8 md:grid-cols-[auto_minmax(0,24rem)] md:justify-start md:gap-12">
-            <img
-                src={qr}
-                alt="Código QR para tu aplicación de autenticación"
-                className="size-56 rounded-control bg-blanco p-4"
-            />
+        <div className="grid flex-1 content-center gap-8 md:grid-cols-[auto_minmax(0,1fr)] md:gap-10">
+            <div className="md:w-72">
+                <img
+                    src={qr}
+                    alt="Código QR"
+                    className="w-full max-w-72 rounded-fila bg-blanco p-5"
+                />
+                <p className="mt-4 font-mono break-all">{clave}</p>
+            </div>
             <div>
-                <p>
-                    Escanea el código con tu aplicación de autenticación, como
-                    Google Authenticator. Si no puedes, escribe esta clave.
+                <p className="mb-6 text-xl">
+                    Escanea el código con Google Authenticator u otra aplicación
+                    igual.
                 </p>
-                <p className="mt-3 font-mono break-all">{clave}</p>
                 <Form
                     noValidate
                     {...confirm.form()}
                     errorBag="confirmTwoFactorAuthentication"
                     resetOnError
-                    className="mt-6 grid gap-5"
+                    className="formulario"
                 >
                     {({ errors, processing }) => (
                         <>
@@ -66,8 +74,8 @@ function Configurar({ qr, clave }: { qr: string; clave: string }) {
                                 className="tracking-[0.3em] tabular-nums"
                                 error={errors.code}
                             />
-                            <Boton procesando={processing}>
-                                Confirmar código
+                            <Boton tamano="medio" procesando={processing}>
+                                Confirmar
                             </Boton>
                         </>
                     )}
@@ -83,32 +91,54 @@ export default function DobleFactor({
     configuracion,
     codigos,
 }: Props) {
-    return (
-        <>
-            <Titulo titulo="Verificación en dos pasos">
-                {obligatorio && !activo
-                    ? 'La cuenta de administrador la necesita. Actívala para continuar.'
-                    : 'Además de tu contraseña, pide un código de tu celular al ingresar.'}
-            </Titulo>
+    const { soloDobleFactor } = usePage<{ soloDobleFactor?: boolean }>().props;
 
-            {activo && (
+    return (
+        <MarcoPanel
+            lado={
                 <>
+                    <Titulo>Ingreso en dos pasos</Titulo>
+                    {obligatorio && !activo && (
+                        <p className="text-xl lg:mt-6">
+                            Tu cuenta lo necesita para continuar.
+                        </p>
+                    )}
+                    {soloDobleFactor && (
+                        <Link
+                            href={logout()}
+                            as="button"
+                            className="enlace justify-self-start lg:mt-auto lg:self-start"
+                        >
+                            Salir
+                        </Link>
+                    )}
+                </>
+            }
+        >
+            {activo && (
+                <div className="grid flex-1 content-center">
                     {codigos.length > 0 && <Codigos codigos={codigos} />}
-                    <div className="mt-8 flex flex-wrap gap-3">
-                        <Form noValidate {...regenerateRecoveryCodes.form()}>
+                    <div className="grid gap-3.5">
+                        <Form
+                            noValidate
+                            {...regenerateRecoveryCodes.form()}
+                            className="grid"
+                        >
                             {({ processing }) => (
                                 <Boton
-                                    variante="secundario"
+                                    variante="velo"
+                                    tamano="medio"
                                     procesando={processing}
                                 >
-                                    Crear códigos de respaldo nuevos
+                                    Crear códigos de respaldo
                                 </Boton>
                             )}
                         </Form>
-                        <Form noValidate {...disable.form()}>
+                        <Form noValidate {...disable.form()} className="grid">
                             {({ processing }) => (
                                 <Boton
-                                    variante="secundario"
+                                    variante="velo"
+                                    tamano="medio"
                                     procesando={processing}
                                 >
                                     Desactivar
@@ -116,18 +146,30 @@ export default function DobleFactor({
                             )}
                         </Form>
                     </div>
-                </>
+                </div>
             )}
 
             {!activo && configuracion && <Configurar {...configuracion} />}
 
             {!activo && !configuracion && (
-                <Form noValidate {...enable.form()} className="mt-8">
+                <Form
+                    noValidate
+                    {...enable.form()}
+                    className="grid flex-1 content-center gap-8"
+                >
                     {({ processing }) => (
-                        <Boton procesando={processing}>Activar</Boton>
+                        <>
+                            <p className="text-2xl leading-snug lg:text-4xl">
+                                Al ingresar te pediremos también un código de tu
+                                celular.
+                            </p>
+                            <Boton tamano="alto" procesando={processing}>
+                                Activar
+                            </Boton>
+                        </>
                     )}
                 </Form>
             )}
-        </>
+        </MarcoPanel>
     );
 }

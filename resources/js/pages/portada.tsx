@@ -1,85 +1,82 @@
 import { Head, Link } from '@inertiajs/react';
-import DatosContacto from '@/components/DatosContacto';
-import ListaServicios from '@/components/ListaServicios';
+import { BotonWhatsapp } from '@/components/Boton';
 import Escena from '@/components/portada/Escena';
-import type { Resumen } from '@/components/portada/Escena';
-import Semana from '@/components/portada/Semana';
-import type { Dia } from '@/components/portada/Semana';
-import type { Contacto, Servicio } from '@/lib/citas';
+import type { Servicio } from '@/lib/citas';
+import { cn } from '@/lib/utils';
 import { reservar } from '@/routes';
 
 type Props = {
-    semana: Dia[];
-    resumen: Resumen;
+    horario: { dias: string; horas: string[] }[];
     servicios: Servicio[];
-    contacto: Contacto;
+    whatsapp: string | null;
 };
 
-const titulo =
-    'font-titular text-[clamp(2.5rem,7vw,5rem)] leading-none tracking-[-0.03em]';
-const enlacePie =
-    'inline-flex min-h-11 items-center underline decoration-1 underline-offset-4 hover:decoration-2';
+const MUCHOS = 6;
 
-export default function Portada({
-    semana,
-    resumen,
-    servicios,
-    contacto,
-}: Props) {
+export default function Portada({ horario, servicios, whatsapp }: Props) {
     return (
         <>
             <Head title="Consultorio dental" />
             <main>
-                <Escena resumen={resumen} />
-                {servicios.length > 0 && (
-                    <section
-                        aria-labelledby="servicios"
-                        className="mx-auto max-w-6xl px-5 py-20 sm:px-10 sm:py-28"
-                    >
-                        <div className="mb-10 grid gap-4 sm:mb-14 lg:grid-cols-[minmax(0,1fr)_24rem] lg:items-end">
-                            <h2 id="servicios" className={titulo}>
-                                Servicios
-                            </h2>
-                            <p className="max-w-prose text-lg text-tinta-suave">
-                                Toca el que necesitas y te mostramos los días
-                                con lugar. El tiempo es lo que dura la cita.
-                            </p>
-                        </div>
-                        <ListaServicios servicios={servicios} />
-                    </section>
-                )}
-            </main>
-            <footer className="sobre-tinta bg-tinta text-blanco">
-                <div className="mx-auto max-w-6xl px-5 pt-20 pb-[max(2.5rem,env(safe-area-inset-bottom))] sm:px-10 sm:pt-28">
-                    {resumen.length > 0 && (
-                        <section aria-labelledby="horario" className="mb-20">
-                            <h2
-                                id="horario"
-                                className={`${titulo} mb-10 sm:mb-14`}
-                            >
-                                Horario
-                            </h2>
-                            <Semana semana={semana} />
+                <Escena />
+                <div className="relative mx-auto grid max-w-[94rem] grid-cols-[minmax(0,1fr)] gap-12 px-4 pt-12 pb-[max(4rem,env(safe-area-inset-bottom))] sm:px-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-16 lg:px-11 lg:pt-18 lg:pb-24">
+                    <ul aria-label="Servicios">
+                        {servicios.map(({ id, nombre }) => (
+                            <li key={id}>
+                                <Link
+                                    href={reservar({ query: { servicio: id } })}
+                                    className={cn(
+                                        'block py-[0.12em] font-medium tracking-[-0.05em] break-words decoration-[0.05em] underline-offset-[0.12em] hover:underline',
+                                        servicios.length > MUCHOS
+                                            ? 'text-[min(clamp(2.375rem,4.4vw,4rem),15vw)] leading-[1.02]'
+                                            : 'text-[min(clamp(2.75rem,7.2vw,6.5rem),17vw)] leading-[1.02]',
+                                    )}
+                                >
+                                    {nombre}
+                                </Link>
+                            </li>
+                        ))}
+                    </ul>
+                    {(horario.length > 0 || whatsapp) && (
+                        <section
+                            aria-label="Horario"
+                            className={cn(
+                                'vidrio grid content-between gap-8 p-6 sm:p-9',
+                                servicios.length > MUCHOS &&
+                                    'self-start lg:sticky lg:top-8',
+                            )}
+                        >
+                            <dl className="grid gap-6">
+                                {horario.map(({ dias, horas }) => (
+                                    <div
+                                        key={dias}
+                                        className="text-[clamp(1.75rem,3.6vw,3.375rem)] leading-[1.2] tracking-[-0.03em]"
+                                    >
+                                        <dt className="font-semibold">
+                                            {dias}
+                                        </dt>
+                                        {horas.map((tramo) => (
+                                            <dd
+                                                key={tramo}
+                                                className="text-suave tabular-nums"
+                                            >
+                                                {tramo}
+                                            </dd>
+                                        ))}
+                                    </div>
+                                ))}
+                            </dl>
+                            {whatsapp && (
+                                <BotonWhatsapp
+                                    href={whatsapp}
+                                    variante="blanco"
+                                    tamano="medio"
+                                />
+                            )}
                         </section>
                     )}
-                    <div className="flex flex-wrap items-end justify-between gap-x-12 gap-y-6 border-t-2 border-blanco pt-6">
-                        <div>
-                            <DatosContacto contacto={contacto} />
-                            <span className="font-marca text-2xl font-black uppercase">
-                                Vidadent
-                            </span>
-                        </div>
-                        <nav
-                            aria-label="Pie de página"
-                            className="flex flex-wrap gap-x-8 text-lg"
-                        >
-                            <Link href={reservar()} className={enlacePie}>
-                                Agendar una cita
-                            </Link>
-                        </nav>
-                    </div>
                 </div>
-            </footer>
+            </main>
         </>
     );
 }

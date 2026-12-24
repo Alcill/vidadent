@@ -5,7 +5,7 @@ import Boton, { BotonEnlace } from '@/components/Boton';
 import Campo from '@/components/Campo';
 import CampoClave from '@/components/CampoClave';
 import Casilla from '@/components/Casilla';
-import Titulo from '@/components/Titulo';
+import MarcoAjustes from '@/layouts/MarcoAjustes';
 import { dobleFactor } from '@/routes';
 import { contrasena, enlace, guardar } from '@/routes/mi-cuenta';
 import { cancelar } from '@/routes/mi-cuenta/correo';
@@ -31,9 +31,11 @@ function Seccion({
     children: ReactNode;
 }) {
     return (
-        <section className="grid gap-5 border-t border-linea py-10 md:grid-cols-[14rem_minmax(0,28rem)] md:gap-10">
-            <h2 className="text-xl font-semibold">{titulo}</h2>
-            <div>{children}</div>
+        <section>
+            <h2 className="mb-5 text-[1.75rem] leading-tight font-semibold tracking-[-0.02em]">
+                {titulo}
+            </h2>
+            {children}
         </section>
     );
 }
@@ -48,184 +50,175 @@ export default function MiCuenta({
     const [email, setEmail] = useState(cuenta.email);
 
     return (
-        <>
-            <div className="mb-10">
-                <Titulo titulo="Mi cuenta" />
-            </div>
-
-            <Seccion titulo="Tus datos">
-                {cuenta.correoPendiente && (
-                    <div className="mb-8 rounded-control border border-borde bg-blanco p-4">
-                        <p>
-                            Falta confirmar{' '}
-                            <strong className="break-words">
-                                {cuenta.correoPendiente}
-                            </strong>
-                            .
-                        </p>
-                        <p className="mt-1 mb-4 text-sm text-tinta-suave">
-                            Abre el enlace que enviamos ahí. Vence en 60
-                            minutos. Si ya venció, escribe otra vez el correo
-                            nuevo.
-                        </p>
-                        <Form noValidate {...cancelar.form()}>
-                            {({ processing }) => (
-                                <Boton
-                                    variante="secundario"
-                                    procesando={processing}
-                                >
-                                    Cancelar cambio
-                                </Boton>
-                            )}
-                        </Form>
-                    </div>
-                )}
-                <Form
-                    noValidate
-                    {...guardar.form()}
-                    onSuccess={() => setEmail(cuenta.email)}
-                    className="grid gap-5"
-                >
-                    {({ errors, processing }) => (
-                        <>
-                            <Campo
-                                nombre="nombre"
-                                etiqueta="Nombre completo"
-                                autoComplete="name"
-                                defaultValue={cuenta.nombre}
-                                required
-                                error={errors.nombre}
-                            />
-                            <Campo
-                                nombre="email"
-                                etiqueta="Correo"
-                                type="email"
-                                autoComplete="email"
-                                value={email}
-                                onChange={(e) => setEmail(e.target.value)}
-                                readOnly={!tieneClave}
-                                required
-                                ayuda={
-                                    tieneClave
-                                        ? undefined
-                                        : 'Para cambiarlo, primero crea una contraseña.'
-                                }
-                                error={errors.email}
-                            />
-                            {email !== cuenta.email && (
-                                <CampoClave
-                                    nombre="clave_actual"
-                                    etiqueta="Contraseña actual"
-                                    autoComplete="current-password"
-                                    required
-                                    ayuda="Te enviaremos un enlace al correo nuevo. Hasta que lo abras, sigue valiendo el actual."
-                                    error={errors.clave_actual}
-                                />
-                            )}
-                            {usuario?.rol === 'paciente' && (
-                                <>
-                                    <Campo
-                                        nombre="telefono"
-                                        etiqueta="Teléfono"
-                                        type="tel"
-                                        autoComplete="tel"
-                                        defaultValue={cuenta.telefono ?? ''}
-                                        required
-                                        error={errors.telefono}
-                                    />
-                                    <Casilla
-                                        nombre="acepta_mensajes"
-                                        etiqueta="Acepto que el consultorio me escriba sobre mis citas."
-                                        defaultChecked={cuenta.aceptaMensajes}
-                                    />
-                                </>
-                            )}
-                            <Boton
-                                procesando={processing}
-                                className="sm:justify-self-start"
-                            >
-                                Guardar datos
-                            </Boton>
-                        </>
+        <MarcoAjustes titulo="Mi cuenta">
+            <div className="grid gap-12 xl:grid-cols-2 xl:gap-10">
+                <Seccion titulo="Datos">
+                    {cuenta.correoPendiente && (
+                        <div className="mb-6 rounded-fila bg-velo p-5">
+                            <p>
+                                Falta confirmar{' '}
+                                <strong className="break-words">
+                                    {cuenta.correoPendiente}
+                                </strong>
+                                .
+                            </p>
+                            <p className="mt-1 mb-4">
+                                Abre el enlace que te enviamos. Vence en 60
+                                minutos.
+                            </p>
+                            <Form noValidate {...cancelar.form()}>
+                                {({ processing }) => (
+                                    <Boton
+                                        variante="velo"
+                                        procesando={processing}
+                                    >
+                                        Cancelar cambio
+                                    </Boton>
+                                )}
+                            </Form>
+                        </div>
                     )}
-                </Form>
-            </Seccion>
-
-            <Seccion titulo="Contraseña">
-                {tieneClave ? (
                     <Form
                         noValidate
-                        {...contrasena.form()}
-                        resetOnSuccess
-                        resetOnError
+                        {...guardar.form()}
+                        onSuccess={() => setEmail(cuenta.email)}
                         className="grid gap-5"
                     >
                         {({ errors, processing }) => (
                             <>
-                                <CampoClave
-                                    nombre="current_password"
-                                    etiqueta="Contraseña actual"
-                                    autoComplete="current-password"
+                                <Campo
+                                    nombre="nombre"
+                                    etiqueta="Nombre"
+                                    autoComplete="name"
+                                    defaultValue={cuenta.nombre}
                                     required
-                                    error={errors.current_password}
+                                    error={errors.nombre}
                                 />
-                                <CampoClave
-                                    nombre="password"
-                                    etiqueta="Contraseña nueva"
-                                    autoComplete="new-password"
+                                <Campo
+                                    nombre="email"
+                                    etiqueta="Correo"
+                                    type="email"
+                                    autoComplete="email"
+                                    value={email}
+                                    onChange={(e) => setEmail(e.target.value)}
+                                    readOnly={!tieneClave}
                                     required
-                                    ayuda={`Al menos ${minimoClave} caracteres.`}
-                                    error={errors.password}
+                                    ayuda={
+                                        tieneClave
+                                            ? undefined
+                                            : 'Para cambiarlo, primero crea una contraseña.'
+                                    }
+                                    error={errors.email}
                                 />
-                                <CampoClave
-                                    nombre="password_confirmation"
-                                    etiqueta="Repite la contraseña nueva"
-                                    autoComplete="new-password"
-                                    required
-                                    error={errors.password_confirmation}
-                                />
-                                <Boton
-                                    procesando={processing}
-                                    className="sm:justify-self-start"
-                                >
-                                    Cambiar contraseña
-                                </Boton>
+                                {email !== cuenta.email && (
+                                    <CampoClave
+                                        nombre="clave_actual"
+                                        etiqueta="Contraseña actual"
+                                        autoComplete="current-password"
+                                        required
+                                        ayuda="El correo cambia cuando abras el enlace que te enviaremos."
+                                        error={errors.clave_actual}
+                                    />
+                                )}
+                                {usuario?.rol === 'paciente' && (
+                                    <>
+                                        <Campo
+                                            nombre="telefono"
+                                            etiqueta="Celular"
+                                            type="tel"
+                                            autoComplete="tel"
+                                            defaultValue={cuenta.telefono ?? ''}
+                                            required
+                                            error={errors.telefono}
+                                        />
+                                        <Casilla
+                                            nombre="acepta_mensajes"
+                                            etiqueta="Acepto que el consultorio me escriba sobre mis citas."
+                                            defaultChecked={
+                                                cuenta.aceptaMensajes
+                                            }
+                                        />
+                                    </>
+                                )}
+                                <Boton procesando={processing}>Guardar</Boton>
                             </>
                         )}
                     </Form>
-                ) : (
-                    <Form noValidate {...enlace.form()}>
-                        {({ processing }) => (
-                            <>
-                                <p className="mb-5">
-                                    Entras con Google y no tienes contraseña. Si
-                                    quieres una, te enviamos un enlace a tu
-                                    correo y cerramos esta sesión.
-                                </p>
-                                <Boton
-                                    variante="secundario"
-                                    procesando={processing}
-                                >
-                                    Enviar enlace y salir
-                                </Boton>
-                            </>
-                        )}
-                    </Form>
-                )}
-            </Seccion>
-
-            {tieneClave && (
-                <Seccion titulo="Verificación en dos pasos">
-                    <p className="mb-5">
-                        {activo
-                            ? 'Está activa. Al ingresar te pedimos un código de tu celular.'
-                            : 'Está desactivada. Actívala para pedir también un código de tu celular al ingresar.'}
-                    </p>
-                    <BotonEnlace href={dobleFactor()} variante="secundario">
-                        {activo ? 'Administrar' : 'Activar'}
-                    </BotonEnlace>
                 </Seccion>
-            )}
-        </>
+
+                <div className="grid content-start gap-10">
+                    <Seccion titulo="Contraseña">
+                        {tieneClave ? (
+                            <Form
+                                noValidate
+                                {...contrasena.form()}
+                                resetOnSuccess
+                                resetOnError
+                                className="grid gap-5"
+                            >
+                                {({ errors, processing }) => (
+                                    <>
+                                        <CampoClave
+                                            nombre="current_password"
+                                            etiqueta="Contraseña actual"
+                                            autoComplete="current-password"
+                                            required
+                                            error={errors.current_password}
+                                        />
+                                        <CampoClave
+                                            nombre="password"
+                                            etiqueta="Contraseña nueva"
+                                            autoComplete="new-password"
+                                            required
+                                            ayuda={`Al menos ${minimoClave} caracteres.`}
+                                            error={errors.password}
+                                        />
+                                        <CampoClave
+                                            nombre="password_confirmation"
+                                            etiqueta="Repite la contraseña nueva"
+                                            autoComplete="new-password"
+                                            required
+                                            error={errors.password_confirmation}
+                                        />
+                                        <Boton procesando={processing}>
+                                            Cambiar contraseña
+                                        </Boton>
+                                    </>
+                                )}
+                            </Form>
+                        ) : (
+                            <Form noValidate {...enlace.form()}>
+                                {({ processing }) => (
+                                    <>
+                                        <p className="mb-5">
+                                            Te enviamos un enlace para crearla y
+                                            se cierra esta sesión.
+                                        </p>
+                                        <Boton
+                                            variante="velo"
+                                            procesando={processing}
+                                        >
+                                            Enviar enlace
+                                        </Boton>
+                                    </>
+                                )}
+                            </Form>
+                        )}
+                    </Seccion>
+
+                    {tieneClave && (
+                        <Seccion titulo="Verificación en dos pasos">
+                            <BotonEnlace
+                                href={dobleFactor()}
+                                variante="velo"
+                                className="w-full"
+                            >
+                                {activo ? 'Activa, cambiar' : 'Activar'}
+                            </BotonEnlace>
+                        </Seccion>
+                    )}
+                </div>
+            </div>
+        </MarcoAjustes>
     );
 }

@@ -2,9 +2,9 @@
 <html lang="{{ str_replace('_', '-', app()->getLocale()) }}">
     <head>
         <meta charset="utf-8">
-        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-        <meta name="color-scheme" content="light">
-        <meta name="theme-color" content="#0E2A33">
+        <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+        <meta name="color-scheme" content="dark">
+        <meta name="theme-color" content="#061318">
 
         <link rel="icon" href="/favicon.svg" type="image/svg+xml">
 
@@ -24,15 +24,13 @@
     </head>
     <body class="font-sans">
         @if ($page['component'] === 'portada')
-            <div id="arranque" class="escenario arranque" aria-hidden="true">
-                <div class="escena">
-                    <div class="palabra escena-palabra">Vidadent</div>
-                    <div class="escena-objeto">
-                        <picture>
-                            <source media="(max-width: 47.99rem)" srcset="{{ Vite::asset('resources/images/muela-movil.webp') }}">
-                            <img src="{{ Vite::asset('resources/images/muela.webp') }}" alt="" crossorigin="anonymous" class="entra-muela" style="width: 100%; height: 100%">
-                        </picture>
-                    </div>
+            <div id="arranque" class="escena arranque w-full" aria-hidden="true">
+                <div class="palabra escena-palabra">Vidadent</div>
+                <div class="escena-objeto">
+                    <picture>
+                        <source media="(max-width: 47.99rem)" srcset="{{ Vite::asset('resources/images/muela-movil.webp') }}">
+                        <img src="{{ Vite::asset('resources/images/muela.webp') }}" alt="" crossorigin="anonymous" class="entra-muela muela-foto" style="width: 100%; height: 100%">
+                    </picture>
                 </div>
             </div>
         @endif

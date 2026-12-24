@@ -1,174 +1,178 @@
 import { Link } from '@inertiajs/react';
-import { Check, TriangleAlert, X } from 'lucide-react';
-import type { Ahora, CitaDelDia, Dia, Tramo } from '@/lib/agenda';
-import { cierreDe, hora, partesDe } from '@/lib/agenda';
-import { mayuscula, partesDelDia } from '@/lib/citas';
+import type { CSSProperties } from 'react';
+import type { Ahora, CitaDelDia, Dia } from '@/lib/agenda';
+import { cierreDe, estados, hora } from '@/lib/agenda';
+import { diaLargo, mayuscula, partesDelDia } from '@/lib/citas';
+import type { Escala } from '@/lib/escala';
 import { cn } from '@/lib/utils';
 import { agenda } from '@/routes';
 
-type Props = { dias: Dia[]; rango: Tramo; ahora: Ahora };
-
-const lugar = (rango: Tramo, { inicio, fin }: Tramo) => ({
-    top: `calc(var(--minuto) * ${inicio - rango.inicio})`,
-    height: `calc(var(--minuto) * ${fin - inicio})`,
-});
-
-const estados: Record<CitaDelDia['estado'], string> = {
-    reservada: 'reservada',
-    atendida: 'atendida',
-    no_asistio: 'no asistió',
-    cancelada: 'cancelada',
+type Props = {
+    dias: Dia[];
+    escala: Escala;
+    ahora: Ahora;
+    sigue: number | undefined;
 };
 
-function CitaEnSemana({ cita, dia }: { cita: CitaDelDia; dia: string }) {
-    const larga = cita.fin - cita.inicio > 30;
-    const Icono = cita.porResolver
-        ? TriangleAlert
-        : { atendida: Check, no_asistio: X, cancelada: X, reservada: null }[
-              cita.estado
-          ];
+function CitaEnSemana({
+    cita,
+    dia,
+    ahora,
+    sigue,
+}: {
+    cita: CitaDelDia;
+    dia: string;
+    ahora: Ahora;
+    sigue: boolean;
+}) {
+    const paso =
+        dia < ahora.fecha || (dia === ahora.fecha && cita.fin <= ahora.minuto);
+    const corta = cita.fin - cita.inicio <= 30;
 
     return (
         <Link
             href={agenda({ query: { dia, cita: cita.id } })}
-            aria-label={`${hora(cita.inicio)}, ${cita.paciente}, ${cita.servicio}, ${cita.porResolver ? 'por resolver' : estados[cita.estado]}`}
+            aria-label={`${hora(cita.inicio)}, ${cita.paciente}, ${cita.servicio}, ${cita.porResolver ? 'por resolver' : estados[cita.estado].toLowerCase()}`}
             title={`${hora(cita.inicio)} ${cita.paciente}, ${cita.servicio}`}
-            className={cn(
-                'block h-full overflow-clip rounded-[0.375rem] px-1.5 py-0.5 text-[0.8125rem] leading-[1.25] hover:outline-2 hover:outline-tinta',
-                cita.estado === 'reservada' && 'bg-tinta text-blanco',
-                cita.estado === 'atendida' &&
-                    'border border-borde bg-blanco text-tinta',
-                cita.estado === 'no_asistio' &&
-                    'border-2 border-dashed border-borde bg-blanco text-tinta-suave',
-                cita.porResolver &&
-                    'border-2 border-tinta bg-blanco text-tinta',
-            )}
+            className="cita-en-semana"
+            data-aspecto={
+                sigue
+                    ? 'sigue'
+                    : cita.porResolver
+                      ? 'resolver'
+                      : paso || cita.estado !== 'reservada'
+                        ? 'pasada'
+                        : 'viva'
+            }
         >
+            <span className="font-semibold tabular-nums">
+                {hora(cita.inicio)}
+            </span>
             <span
                 className={cn(
-                    'wrap-anywhere',
-                    larga ? 'line-clamp-4' : 'line-clamp-2',
+                    'min-w-0 break-words',
+                    corta ? 'truncate' : 'overflow-clip',
+                    cita.estado === 'no_asistio' && 'line-through',
                 )}
             >
-                <span className="font-semibold tabular-nums">
-                    {hora(cita.inicio)}
-                </span>{' '}
-                {Icono && (
-                    <Icono
-                        className="-mt-0.5 mr-0.5 inline size-3.5"
-                        strokeWidth={3}
-                        aria-hidden
-                    />
-                )}
                 {cita.paciente}
             </span>
         </Link>
     );
 }
 
-export default function SemanaAEscala({ dias, rango, ahora }: Props) {
+export default function SemanaAEscala({ dias, escala, ahora, sigue }: Props) {
+    const { rango, activos, saltos, lugar } = escala;
+    const atiende = (minuto: number) =>
+        dias.some(({ tramos, citas }) =>
+            [...tramos, ...citas].some(
+                (tramo) => tramo.inicio <= minuto && minuto < tramo.fin,
+            ),
+        );
     const horas = Array.from(
         { length: Math.ceil((rango.fin - rango.inicio) / 60) },
         (_, i) => Math.ceil(rango.inicio / 60) * 60 + i * 60,
-    ).filter((minuto) => minuto < rango.fin);
+    ).filter((minuto) => minuto < rango.fin && atiende(minuto));
 
     return (
-        <div className="semana-a-escala mt-2 hidden grid-cols-[3.25rem_repeat(7,minmax(0,1fr))] gap-x-1.5 lg:grid">
-            <div />
-            {dias.map(({ fecha }) => {
-                const { numero, semana } = partesDelDia(fecha);
-
-                return (
-                    <Link
-                        key={fecha}
-                        href={agenda({ query: { dia: fecha } })}
-                        className="rounded-control px-1.5 py-2 hover:bg-blanco"
-                    >
-                        <span className="block font-titular text-4xl leading-none tracking-[-0.04em] tabular-nums">
-                            {numero}
-                        </span>
-                        <span className="block truncate">
-                            {fecha === ahora.fecha ? 'Hoy' : mayuscula(semana)}
-                        </span>
-                    </Link>
-                );
-            })}
-            <div
-                aria-hidden
-                className="relative"
-                style={{
-                    height: `calc(var(--minuto) * ${rango.fin - rango.inicio})`,
-                }}
-            >
-                {horas.map((minuto) => (
-                    <span
-                        key={minuto}
-                        className="absolute left-0 -translate-y-1/2 text-sm text-tinta-suave tabular-nums"
-                        style={{
-                            top: lugar(rango, { inicio: minuto, fin: minuto })
-                                .top,
-                        }}
-                    >
-                        {hora(minuto)}
-                    </span>
-                ))}
-            </div>
-            {dias.map((dia) => (
-                <div
-                    key={dia.fecha}
-                    className={cn(
-                        'relative',
-                        dia.fecha === ahora.fecha && 'z-0',
-                    )}
-                >
-                    {cierreDe(dia) === 'sin-horario' && (
-                        <p className="px-1.5 text-[0.9375rem] text-tinta-suave">
-                            Cerrado
-                        </p>
-                    )}
-                    {dia.fecha === ahora.fecha &&
-                        ahora.minuto >= rango.inicio &&
-                        ahora.minuto <= rango.fin && (
-                            <span
-                                aria-hidden
-                                className="pointer-events-none absolute -inset-x-1 z-[5] h-0.5 -translate-y-1/2 bg-tinta"
-                                style={{
-                                    top: lugar(rango, {
-                                        inicio: ahora.minuto,
-                                        fin: ahora.minuto,
-                                    }).top,
-                                }}
-                            />
-                        )}
-                    {partesDe(dia, rango).map((parte) => (
-                        <div
-                            key={
-                                parte.tipo === 'cita'
-                                    ? `cita-${parte.cita.id}`
-                                    : parte.inicio
-                            }
-                            className={cn(
-                                'absolute inset-x-0',
-                                parte.tipo === 'cita' && 'z-10 py-px',
-                                parte.tipo === 'libre' &&
-                                    'border-t border-fondo bg-blanco',
-                                parte.tipo === 'bloqueo' &&
-                                    'overflow-clip bg-linea px-1.5 py-1 text-[0.8125rem] leading-[1.15] text-tinta',
-                            )}
-                            style={lugar(rango, parte)}
+        <div
+            className="semana-a-escala"
+            style={
+                {
+                    '--minutos': activos,
+                    '--saltos': saltos,
+                    '--dias': dias.length,
+                } as CSSProperties
+            }
+        >
+            <div aria-hidden className="columna">
+                <div className="cabecera" />
+                <div className="cuerpo">
+                    {horas.map((minuto) => (
+                        <span
+                            key={minuto}
+                            className="absolute left-0 text-sm text-suave tabular-nums"
+                            style={{
+                                top: lugar({ inicio: minuto, fin: minuto }).top,
+                            }}
                         >
-                            {parte.tipo === 'cita' && (
-                                <CitaEnSemana
-                                    cita={parte.cita}
-                                    dia={dia.fecha}
-                                />
-                            )}
-                            {parte.tipo === 'bloqueo' &&
-                                (parte.motivo ?? 'Bloqueado')}
-                        </div>
+                            {hora(minuto)}
+                        </span>
                     ))}
                 </div>
-            ))}
+            </div>
+            {dias.map((dia) => {
+                const { numero, semanaCorta } = partesDelDia(dia.fecha);
+                const esHoy = dia.fecha === ahora.fecha;
+
+                return (
+                    <div
+                        key={dia.fecha}
+                        className="columna"
+                        data-hoy={esHoy || undefined}
+                    >
+                        <Link
+                            href={agenda({ query: { dia: dia.fecha } })}
+                            aria-label={mayuscula(diaLargo(dia.fecha))}
+                            className="cabecera rounded-2xl hover:bg-velo"
+                        >
+                            <span
+                                className={cn(
+                                    'text-3xl font-medium tracking-[-0.04em] tabular-nums',
+                                    !esHoy && 'text-suave',
+                                )}
+                            >
+                                {numero}
+                            </span>
+                            <span>
+                                {esHoy
+                                    ? 'Hoy'
+                                    : mayuscula(semanaCorta.replace('.', ''))}
+                            </span>
+                        </Link>
+                        <div className="cuerpo">
+                            {cierreDe(dia) === 'sin-horario' && (
+                                <p className="text-center text-suave">
+                                    Cerrado
+                                </p>
+                            )}
+                            {dia.bloqueos.map((bloqueo) => {
+                                const inicio = Math.max(
+                                    bloqueo.inicio,
+                                    rango.inicio,
+                                );
+                                const fin = Math.min(bloqueo.fin, rango.fin);
+
+                                return (
+                                    inicio < fin && (
+                                        <p
+                                            key={bloqueo.id}
+                                            className="rayado absolute inset-x-0 overflow-clip rounded-xl px-2 py-1 text-sm break-words"
+                                            style={lugar({ inicio, fin })}
+                                        >
+                                            {bloqueo.motivo ?? 'Bloqueado'}
+                                        </p>
+                                    )
+                                );
+                            })}
+                            {dia.citas.map((cita) => (
+                                <div
+                                    key={cita.id}
+                                    className="absolute inset-x-0 pb-[3px]"
+                                    style={lugar(cita)}
+                                >
+                                    <CitaEnSemana
+                                        cita={cita}
+                                        dia={dia.fecha}
+                                        ahora={ahora}
+                                        sigue={cita.id === sigue}
+                                    />
+                                </div>
+                            ))}
+                        </div>
+                    </div>
+                );
+            })}
         </div>
     );
 }

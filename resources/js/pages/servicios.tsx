@@ -3,9 +3,9 @@ import { useState } from 'react';
 import Boton from '@/components/Boton';
 import Campo from '@/components/Campo';
 import Selector from '@/components/Selector';
-import TituloEnColumna from '@/components/TituloEnColumna';
-import MarcoOdontologo from '@/layouts/MarcoOdontologo';
-import { duracion } from '@/lib/horas';
+import MarcoAjustes from '@/layouts/MarcoAjustes';
+import { duracion } from '@/lib/citas';
+import { cn } from '@/lib/utils';
 import { activar, crear, desactivar, guardar } from '@/routes/servicios';
 
 type Servicio = {
@@ -71,16 +71,11 @@ function FormularioServicio({
                         error={errors.precio}
                     />
                     <p role="status" className="empty:hidden sm:col-span-2">
-                        {cambiaDuracion &&
-                            'La nueva duración vale para citas nuevas. Las ya reservadas no cambian.'}
+                        {cambiaDuracion && 'Las citas ya agendadas no cambian.'}
                     </p>
-                    <div className="flex flex-wrap gap-3 sm:col-span-2">
-                        <Boton procesando={processing}>Guardar servicio</Boton>
-                        <Boton
-                            type="button"
-                            variante="secundario"
-                            onClick={onCerrar}
-                        >
+                    <div className="flex flex-wrap gap-3 *:flex-1 sm:col-span-2">
+                        <Boton procesando={processing}>Guardar</Boton>
+                        <Boton type="button" variante="velo" onClick={onCerrar}>
                             Cancelar
                         </Boton>
                     </div>
@@ -100,25 +95,34 @@ function Fila({
     const estado = servicio.activo ? desactivar : activar;
 
     return (
-        <div className="grid gap-3 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-center">
+        <div
+            className={cn(
+                'fila gap-x-5 gap-y-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto]',
+                !servicio.activo && 'text-tenue',
+            )}
+        >
             <div className="min-w-0">
-                <h2 className="font-titular text-[1.75rem] leading-[1.05] tracking-[-0.02em] break-words">
+                <h2 className="text-2xl leading-tight font-semibold tracking-[-0.02em] break-words lg:text-[1.6875rem]">
                     {servicio.nombre}
                 </h2>
-                <p className="mt-1.5 text-lg text-tinta-suave tabular-nums">
-                    {duracion(servicio.duracion_minutos)},{' '}
-                    {servicio.precio
-                        ? `Bs ${servicio.precio.replace('.', ',')}`
-                        : 'sin precio'}
-                    , {servicio.activo ? 'activo' : 'inactivo'}
+                <p className="mt-0.5 text-suave tabular-nums">
+                    {[
+                        duracion(servicio.duracion_minutos),
+                        servicio.precio &&
+                            `Bs ${servicio.precio.replace('.', ',')}`,
+                        !servicio.activo && 'inactivo',
+                    ]
+                        .filter(Boolean)
+                        .join(', ')}
                 </p>
             </div>
-            <div className="flex gap-3">
+            <div className="flex flex-wrap gap-2">
                 <Boton
                     type="button"
-                    variante="secundario"
+                    variante="velo"
                     onClick={onEditar}
                     aria-label={`Editar ${servicio.nombre}`}
+                    className="min-h-12 px-5 text-lg"
                 >
                     Editar
                 </Boton>
@@ -128,9 +132,10 @@ function Fila({
                 >
                     {({ processing }) => (
                         <Boton
-                            variante="secundario"
+                            variante="velo"
                             procesando={processing}
                             aria-label={`${servicio.activo ? 'Desactivar' : 'Activar'} ${servicio.nombre}`}
+                            className="min-h-12 min-w-32 px-5 text-lg"
                         >
                             {servicio.activo ? 'Desactivar' : 'Activar'}
                         </Boton>
@@ -146,54 +151,40 @@ export default function Servicios({ servicios }: { servicios: Servicio[] }) {
     const cerrar = () => setAbierto(null);
 
     return (
-        <MarcoOdontologo
-            columna={
-                <TituloEnColumna titulo="Servicios">
-                    Lo que un paciente puede reservar. Los inactivos no se
-                    ofrecen.
-                </TituloEnColumna>
-            }
-        >
-            <div className="mb-8 max-w-4xl lg:pt-10">
-                {abierto === 'nuevo' ? (
-                    <section aria-label="Nuevo servicio">
-                        <h2 className="mb-5 font-titular text-3xl leading-none tracking-[-0.02em]">
-                            Nuevo servicio
-                        </h2>
-                        <FormularioServicio onCerrar={cerrar} />
-                    </section>
-                ) : (
-                    <Boton type="button" onClick={() => setAbierto('nuevo')}>
-                        Nuevo servicio
-                    </Boton>
-                )}
-            </div>
-            {servicios.length === 0 ? (
-                <p className="text-2xl font-semibold">
-                    Todavía no hay servicios. Crea el primero.
-                </p>
-            ) : (
-                <ul className="max-w-4xl border-t border-linea">
-                    {servicios.map((servicio) => (
-                        <li
-                            key={servicio.id}
-                            className="border-b border-linea py-5"
-                        >
-                            {abierto === servicio.id ? (
+        <MarcoAjustes titulo="Servicios">
+            <ul className="filas mb-4">
+                {servicios.map((servicio) => (
+                    <li key={servicio.id}>
+                        {abierto === servicio.id ? (
+                            <div className="fila py-5">
                                 <FormularioServicio
                                     servicio={servicio}
                                     onCerrar={cerrar}
                                 />
-                            ) : (
-                                <Fila
-                                    servicio={servicio}
-                                    onEditar={() => setAbierto(servicio.id)}
-                                />
-                            )}
-                        </li>
-                    ))}
-                </ul>
+                            </div>
+                        ) : (
+                            <Fila
+                                servicio={servicio}
+                                onEditar={() => setAbierto(servicio.id)}
+                            />
+                        )}
+                    </li>
+                ))}
+            </ul>
+            {abierto === 'nuevo' ? (
+                <section aria-label="Nuevo servicio" className="fila py-5">
+                    <FormularioServicio onCerrar={cerrar} />
+                </section>
+            ) : (
+                <Boton
+                    type="button"
+                    tamano="medio"
+                    className="lg:mt-auto"
+                    onClick={() => setAbierto('nuevo')}
+                >
+                    Nuevo servicio
+                </Boton>
             )}
-        </MarcoOdontologo>
+        </MarcoAjustes>
     );
 }

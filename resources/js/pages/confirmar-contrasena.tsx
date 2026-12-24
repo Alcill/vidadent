@@ -1,20 +1,17 @@
 import { Form } from '@inertiajs/react';
 import Boton from '@/components/Boton';
 import CampoClave from '@/components/CampoClave';
-import Titulo from '@/components/Titulo';
+import MarcoCuenta from '@/layouts/MarcoCuenta';
 import { store } from '@/routes/password/confirm';
 
 export default function ConfirmarContrasena() {
     return (
-        <>
-            <Titulo titulo="Confirma tu contraseña">
-                Es para proteger los ajustes de seguridad de tu cuenta.
-            </Titulo>
+        <MarcoCuenta titulo="Confirma tu contraseña">
             <Form
                 noValidate
                 {...store.form()}
                 resetOnError
-                className="mt-8 grid gap-5"
+                className="alto formulario"
             >
                 {({ errors, processing }) => (
                     <>
@@ -25,10 +22,12 @@ export default function ConfirmarContrasena() {
                             required
                             error={errors.password}
                         />
-                        <Boton procesando={processing}>Confirmar</Boton>
+                        <Boton tamano="alto" procesando={processing}>
+                            Continuar
+                        </Boton>
                     </>
                 )}
             </Form>
-        </>
+        </MarcoCuenta>
     );
 }

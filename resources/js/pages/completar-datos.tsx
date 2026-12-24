@@ -1,24 +1,28 @@
-import { Form, Link } from '@inertiajs/react';
+import { Form } from '@inertiajs/react';
 import Boton from '@/components/Boton';
 import Campo from '@/components/Campo';
 import Casilla from '@/components/Casilla';
-import { clasesEnlace } from '@/components/Enlace';
-import Titulo from '@/components/Titulo';
+import Enlace from '@/components/Enlace';
+import MarcoCuenta from '@/layouts/MarcoCuenta';
 import { logout } from '@/routes';
 import { guardar } from '@/routes/completar-datos';
 
 export default function CompletarDatos({ nombre }: { nombre: string }) {
     return (
-        <>
-            <Titulo titulo="Falta tu teléfono">
-                El consultorio lo necesita para ubicarte si cambia algo.
-            </Titulo>
-            <Form noValidate {...guardar.form()} className="mt-8 grid gap-5">
+        <MarcoCuenta
+            titulo="Falta tu celular"
+            pie={
+                <Enlace href={logout()} as="button">
+                    Salir
+                </Enlace>
+            }
+        >
+            <Form noValidate {...guardar.form()} className="alto formulario">
                 {({ errors, processing }) => (
                     <>
                         <Campo
                             nombre="nombre"
-                            etiqueta="Nombre completo"
+                            etiqueta="Nombre"
                             autoComplete="name"
                             defaultValue={nombre}
                             required
@@ -26,30 +30,22 @@ export default function CompletarDatos({ nombre }: { nombre: string }) {
                         />
                         <Campo
                             nombre="telefono"
-                            etiqueta="Teléfono"
+                            etiqueta="Celular"
                             type="tel"
                             autoComplete="tel"
                             required
-                            ayuda="8 dígitos si es de Bolivia. De otro país, empieza con +."
                             error={errors.telefono}
                         />
                         <Casilla
                             nombre="acepta_mensajes"
-                            etiqueta="Acepto que el consultorio me escriba sobre mis citas. Es opcional."
+                            etiqueta="Acepto que el consultorio me escriba sobre mis citas."
                         />
-                        <Boton procesando={processing}>
-                            Guardar y continuar
+                        <Boton tamano="alto" procesando={processing}>
+                            Continuar
                         </Boton>
                     </>
                 )}
             </Form>
-            <Link
-                href={logout()}
-                as="button"
-                className={`${clasesEnlace} mt-8`}
-            >
-                Salir
-            </Link>
-        </>
+        </MarcoCuenta>
     );
 }

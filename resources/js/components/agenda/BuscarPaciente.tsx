@@ -1,8 +1,9 @@
 import type { KeyboardEvent } from 'react';
 import { useEffect, useRef, useState } from 'react';
-import { clasesEntrada, Notas } from '@/components/Campo';
+import Boton from '@/components/Boton';
+import { clasesEtiqueta, Notas } from '@/components/Campo';
 import type { Ficha } from '@/lib/agenda';
-import { telefonoLegible } from '@/lib/agenda';
+import { telefonoLegible } from '@/lib/citas';
 import { pedir } from '@/lib/pedir';
 import { cn } from '@/lib/utils';
 import { pacientes } from '@/routes/agenda';
@@ -96,14 +97,14 @@ export default function BuscarPaciente({ error, onElegir, onCrear }: Props) {
         onMouseDown: (e: { preventDefault: () => void }) => e.preventDefault(),
         onClick: () => elegir(indice),
         className: cn(
-            'flex min-h-12 w-full cursor-pointer items-baseline justify-between gap-4 rounded-control px-3 py-2.5 text-left hover:bg-fondo',
-            indice === marcada && 'bg-fondo',
+            'flex min-h-14 w-full cursor-pointer items-center justify-between gap-4 rounded-2xl px-4 py-2 text-left text-lg hover:bg-velo lg:text-xl',
+            indice === marcada && 'bg-velo',
         ),
     });
 
     return (
         <div>
-            <label htmlFor="busca" className="mb-1.5 block font-semibold">
+            <label htmlFor="busca" className={clasesEtiqueta}>
                 Paciente
             </label>
             <input
@@ -115,7 +116,7 @@ export default function BuscarPaciente({ error, onElegir, onCrear }: Props) {
                 autoCorrect="off"
                 spellCheck={false}
                 enterKeyHint="search"
-                placeholder="Nombre o teléfono"
+                placeholder="Nombre o celular"
                 maxLength={100}
                 value={texto}
                 aria-expanded={abierta}
@@ -130,36 +131,45 @@ export default function BuscarPaciente({ error, onElegir, onCrear }: Props) {
                     setMarcada(0);
                 }}
                 onKeyDown={teclear}
-                className={cn(clasesEntrada, 'text-lg')}
+                className="campo"
             />
             <Notas nombre="busca" error={error} />
+            {!abierta && (
+                <Boton
+                    type="button"
+                    variante="velo"
+                    tamano="medio"
+                    className="mt-5 w-full"
+                    onClick={() => onCrear(busca)}
+                >
+                    Paciente nuevo
+                </Boton>
+            )}
             {abierta && (
                 <div
                     id="pacientes"
                     role="listbox"
                     aria-label="Pacientes"
-                    className="mt-1.5 rounded-control border border-borde p-1"
+                    className="mt-3 grid gap-1 lg:grid-cols-2"
                 >
                     {fichas.map((ficha, i) => (
                         <div key={ficha.id} {...opcion(i)}>
                             <span className="min-w-0 font-semibold break-words">
                                 {ficha.nombre}
                             </span>
-                            <span className="shrink-0 text-tinta-suave tabular-nums">
+                            <span className="shrink-0 text-suave tabular-nums">
                                 {telefonoLegible(ficha.telefono)}
                             </span>
                         </div>
                     ))}
-                    {llego && fichas.length === 0 && (
-                        <p className="px-3 py-2 text-tinta-suave">
-                            {traido.fallo
-                                ? 'No pudimos buscar. Espera un momento y prueba otra vez.'
-                                : 'No hay fichas con eso.'}
+                    {llego && traido.fallo && (
+                        <p role="alert" className="px-4 py-2 text-error">
+                            No se pudo buscar. Prueba otra vez.
                         </p>
                     )}
                     <div {...opcion(fichas.length)}>
-                        <span className="font-semibold underline decoration-1 underline-offset-4">
-                            Crear una ficha nueva
+                        <span className="font-semibold underline underline-offset-4">
+                            Paciente nuevo
                         </span>
                     </div>
                 </div>
