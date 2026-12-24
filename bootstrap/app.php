@@ -6,6 +6,7 @@ use App\Http\Middleware\ExigirDatosCompletos;
 use App\Http\Middleware\ExigirDobleFactor;
 use App\Http\Middleware\ExigirRol;
 use App\Http\Middleware\HandleInertiaRequests;
+use App\Http\Middleware\LimitarReservas;
 use App\Http\Middleware\ListoParaReservar;
 use App\Services\RegistroDeSeguridad;
 use Illuminate\Foundation\Application;
@@ -31,6 +32,7 @@ return Application::configure(basePath: dirname(__DIR__))
             'doble-factor' => ExigirDobleFactor::class,
             'datos-completos' => ExigirDatosCompletos::class,
             'enlace-de-cita' => EnlaceDeCita::class,
+            'limite-de-reservas' => LimitarReservas::class,
             'listo-para-reservar' => ListoParaReservar::class,
         ]);
 

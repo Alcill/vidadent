@@ -41,11 +41,9 @@ class Paciente extends Model
      */
     public function deLaMismaPersona(): Builder
     {
-        return match (true) {
-            $this->user_id !== null => self::where('user_id', $this->user_id),
-            $this->correo !== null => self::whereNull('user_id')->where('correo', $this->correo),
-            default => self::whereKey($this->id),
-        };
+        return $this->user_id === null
+            ? self::whereNull('user_id')->where('telefono', $this->telefono)
+            : self::where('user_id', $this->user_id);
     }
 
     public function correoComprobado(): ?string

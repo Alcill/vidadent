@@ -11,8 +11,8 @@ final readonly class Eleccion
         public ?Servicio $servicio,
         public ?string $dia,
         public ?string $hora,
-        public ?string $mes = null,
         public ?string $paso = null,
+        public ?int $pagina = null,
     ) {}
 
     public function completa(): bool

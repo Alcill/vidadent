@@ -21,6 +21,14 @@ class MensajeDeWhatsapp
         return self::enlace($cita, 'cancelamos tu cita del '.self::cuando($cita).'. Escríbenos si quieres otra hora.');
     }
 
+    /**
+     * Va al celular del propio paciente.
+     */
+    public static function paraGuardar(Cita $cita, string $enlace): string
+    {
+        return self::hacia($cita, 'Mi cita en '.config()->string('app.name').', '.self::cuando($cita).", {$cita->servicio->nombre}. Para verla o cancelarla, {$enlace}");
+    }
+
     private static function cuando(Cita $cita): string
     {
         return Fecha::diaCorto($cita->inicio).', a las '.Fecha::hora($cita->inicio);
@@ -28,8 +36,11 @@ class MensajeDeWhatsapp
 
     private static function enlace(Cita $cita, string $mensaje): string
     {
-        $numero = ltrim($cita->paciente->telefono, '+');
+        return self::hacia($cita, "Hola, {$cita->paciente->nombre}. Del consultorio Vidadent, {$mensaje}");
+    }
 
-        return "https://wa.me/{$numero}?text=".rawurlencode("Hola, {$cita->paciente->nombre}. Del consultorio Vidadent, {$mensaje}");
+    private static function hacia(Cita $cita, string $texto): string
+    {
+        return 'https://wa.me/'.ltrim($cita->paciente->telefono, '+').'?text='.rawurlencode($texto);
     }
 }

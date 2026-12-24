@@ -48,7 +48,7 @@ class CitaController extends Controller
             return back()->withErrors(['hora' => $e->getMessage()]);
         }
 
-        return $this->alDia($cita)->with('status', 'Anotamos la cita, '.Fecha::diaCorto($cita->inicio).' a las '.Fecha::hora($cita->inicio).'.');
+        return $this->alDia($cita)->with('status', 'Cita agendada.');
     }
 
     public function mover(int $cita, HoraRequest $request, #[CurrentUser] User $user, MoverCita $mover, AvisosDeCita $avisos): RedirectResponse
@@ -62,7 +62,7 @@ class CitaController extends Controller
             return back()->withErrors(['hora' => $e->getMessage()]);
         }
 
-        return $this->alDia($cita, abierta: true)->with('avisar', [
+        return $this->alDia($cita)->with('avisar', [
             'cambio' => 'movida',
             'correo' => $avisos->movida($cita, $antes),
             'tieneCorreo' => $cita->paciente->correoComprobado() !== null,
@@ -80,7 +80,7 @@ class CitaController extends Controller
             return back()->withErrors(['cancelar' => $e->getMessage()]);
         }
 
-        return $this->alDia($cita, abierta: true)->with('avisar', [
+        return $this->alDia($cita)->with('avisar', [
             'cambio' => 'cancelada',
             'correo' => $avisos->cancelada($cita),
             'tieneCorreo' => $cita->paciente->correoComprobado() !== null,
@@ -90,13 +90,15 @@ class CitaController extends Controller
 
     public function marcar(int $cita, MarcaRequest $request, #[CurrentUser] User $user, MarcarAsistencia $marcar): RedirectResponse
     {
+        $cita = $this->buscar($cita, $user);
+
         try {
-            $marcar->handle($this->buscar($cita, $user), $request->enum('estado', EstadoCita::class), $user);
+            $marcar->handle($cita, $request->enum('estado', EstadoCita::class), $user);
         } catch (MarcaRechazada $e) {
             return back()->withErrors(['marcar' => $e->getMessage()]);
         }
 
-        return back();
+        return $this->alDia($cita);
     }
 
     private function buscar(int $cita, User $user): Cita
@@ -104,11 +106,11 @@ class CitaController extends Controller
         return Cita::whereBelongsTo($user->odontologo ?? abort(403))->findOrFail($cita);
     }
 
-    private function alDia(Cita $cita, bool $abierta = false): RedirectResponse
+    private function alDia(Cita $cita): RedirectResponse
     {
         return to_route('agenda', [
             'dia' => Fecha::local($cita->inicio)->toDateString(),
-            ...($abierta ? ['cita' => $cita->id] : []),
+            'cita' => $cita->id,
         ]);
     }
 }

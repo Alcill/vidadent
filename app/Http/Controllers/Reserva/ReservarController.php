@@ -4,23 +4,19 @@ namespace App\Http\Controllers\Reserva;
 
 use App\Actions\ReservarCita;
 use App\Actions\ReservarSinCuenta;
-use App\Exceptions\CodigoRechazado;
-use App\Exceptions\PersonaRechazada;
 use App\Exceptions\ReservaRechazada;
+use App\Exceptions\TopeDeCitas;
 use App\Http\Controllers\Controller;
-use App\Http\Controllers\Cuentas\GoogleController;
-use App\Http\Requests\Reserva\CodigoRequest;
 use App\Http\Requests\Reserva\DatosRequest;
 use App\Http\Requests\Reserva\EleccionRequest;
 use App\Http\Resources\CitaResource;
 use App\Models\Cita;
 use App\Models\Odontologo;
-use App\Models\User;
 use App\Services\AsistenteDeReserva;
 use App\Services\AvisosDeCita;
-use App\Services\CodigoDeReserva;
 use App\Services\Consultorio;
 use App\Support\Eleccion;
+use App\Support\MensajeDeWhatsapp;
 use App\Support\ReservaEnCurso;
 use Illuminate\Http\RedirectResponse;
 use Inertia\Inertia;
@@ -33,132 +29,71 @@ class ReservarController extends Controller
     public function show(EleccionRequest $request, AsistenteDeReserva $asistente): Response
     {
         $eleccion = $request->eleccion();
-        $pagina = $asistente->pagina($eleccion, $request->user(), $this->enCurso);
+        $pagina = $asistente->paraPaciente($eleccion, $request->user(), $this->enCurso);
 
         if ($pagina['paso'] === 'datos') {
             redirect()->setIntendedUrl(route('reservar', $eleccion->parametros()));
         }
 
-        Inertia::encryptHistory(in_array($pagina['paso'], ['datos', 'codigo', 'confirmar'], true));
+        Inertia::encryptHistory();
 
-        return Inertia::render('reservar', [...$pagina, 'conGoogle' => GoogleController::disponible()]);
+        return Inertia::render('reservar', $pagina);
     }
 
-    public function datos(DatosRequest $request, CodigoDeReserva $codigo): RedirectResponse
+    public function confirmar(DatosRequest $request, Consultorio $consultorio, AvisosDeCita $avisos): RedirectResponse
     {
-        abort_if($request->user() !== null, 403);
-
-        $datos = $request->datos();
-        $this->enCurso->guardar($datos);
-        $destino = to_route('reservar', [...$request->eleccion()->parametros(), 'paso' => 'codigo']);
-
-        if ($this->enCurso->comprobado() || $codigo->pendiente($this->enCurso->token(), $datos->correo)) {
-            return $destino;
-        }
-
-        return $this->enviarCodigo($codigo, $destino);
-    }
-
-    public function reenviar(EleccionRequest $request, CodigoDeReserva $codigo): RedirectResponse
-    {
-        $destino = to_route('reservar', [...$request->eleccion()->parametros(), 'paso' => 'codigo']);
-
-        return $this->enviarCodigo($codigo, $destino)->with('status', 'Te enviamos otro código. El anterior ya no sirve.');
-    }
-
-    public function comprobar(CodigoRequest $request, CodigoDeReserva $codigo): RedirectResponse
-    {
-        $datos = $this->enCurso->datos();
         $eleccion = $request->eleccion();
+        $odontologo = $consultorio->odontologo();
 
-        if ($datos === null) {
+        if ($odontologo === null || ! $eleccion->completa()) {
             return to_route('reservar', $eleccion->parametros());
         }
 
-        try {
-            $codigo->comprobar($this->enCurso->token(), $datos->correo, $request->codigo());
-        } catch (CodigoRechazado $e) {
-            return back()->withErrors(['codigo' => $e->getMessage()]);
+        if ($this->enCurso->yaReservo($eleccion)) {
+            return to_route('reservar.lista');
         }
 
-        $this->enCurso->marcarComprobado($datos->correo);
+        if ($request->user() === null) {
+            $this->enCurso->guardar($request->string('nombre')->value(), $request->string('celular')->value());
+        }
 
-        return $this->reservar($eleccion, $request->user());
+        try {
+            $cita = $this->crear($request, $eleccion, $odontologo);
+        } catch (TopeDeCitas $e) {
+            return to_route('reservar', $eleccion->parametros())->withErrors(['tope' => $e->getMessage()]);
+        } catch (ReservaRechazada $e) {
+            return to_route('reservar', $eleccion->parametros('hora'))->with('error', $e->getMessage());
+        }
+
+        $avisos->confirmada($cita);
+        $this->enCurso->terminar($cita);
+
+        return to_route('reservar.lista');
     }
 
-    public function confirmar(EleccionRequest $request): RedirectResponse
+    public function lista(): Response|RedirectResponse
     {
-        return $this->reservar($request->eleccion(), $request->user());
-    }
+        $cita = $this->enCurso->lista();
 
-    public function lista(Consultorio $consultorio): Response|RedirectResponse
-    {
-        $lista = $this->enCurso->lista();
-
-        if ($lista === null) {
+        if ($cita === null) {
             return to_route('reservar');
         }
-
-        [$cita, $datos] = $lista;
-        $tieneCuenta = $cita->paciente->user_id !== null;
 
         Inertia::encryptHistory();
 
         return Inertia::render('reserva-lista', [
             'cita' => CitaResource::desde($cita),
             'enlace' => AvisosDeCita::enlace($cita),
-            'whatsapp' => $consultorio->whatsappDe($cita),
-            'contacto' => $consultorio->contacto(),
-            'tieneCuenta' => $tieneCuenta,
-            'datos' => $tieneCuenta || $datos === null || User::where('email', $datos->correo)->exists() ? null : $datos,
+            'whatsapp' => MensajeDeWhatsapp::paraGuardar($cita, AvisosDeCita::enlace($cita)),
         ]);
     }
 
-    private function enviarCodigo(CodigoDeReserva $codigo, RedirectResponse $destino): RedirectResponse
+    private function crear(DatosRequest $request, Eleccion $eleccion, Odontologo $odontologo): Cita
     {
-        $datos = $this->enCurso->datos();
+        $user = $request->user();
 
-        if ($datos === null) {
-            return to_route('reservar');
-        }
-
-        try {
-            $codigo->enviar($this->enCurso->token(), $datos->correo);
-        } catch (CodigoRechazado $e) {
-            return $destino->withErrors(['codigo' => $e->getMessage()]);
-        }
-
-        return $destino;
-    }
-
-    private function reservar(Eleccion $eleccion, ?User $user): RedirectResponse
-    {
-        $odontologo = app(Consultorio::class)->odontologo();
-
-        if ($odontologo === null || ! $eleccion->completa() || ($user === null && ! $this->enCurso->comprobado())) {
-            return to_route('reservar', $eleccion->parametros());
-        }
-
-        try {
-            $cita = $this->crear($eleccion, $odontologo, $user);
-        } catch (PersonaRechazada $e) {
-            return to_route('reservar', $eleccion->parametros())->with('error', $e->getMessage());
-        } catch (ReservaRechazada $e) {
-            return to_route('reservar', $eleccion->parametros('hora'))->with('error', $e->getMessage());
-        }
-
-        app(AvisosDeCita::class)->confirmada($cita);
-        $this->enCurso->terminar($cita);
-
-        return to_route('reservar.lista');
-    }
-
-    private function crear(Eleccion $eleccion, Odontologo $odontologo, ?User $user): Cita
-    {
-        if ($user === null) {
-            return app(ReservarSinCuenta::class)->handle($this->enCurso->datos(), $odontologo, $eleccion->servicio, $eleccion->inicio());
-        }
-
-        return app(ReservarCita::class)->handle($user->titular, $odontologo, $eleccion->servicio, $eleccion->inicio(), $user);
+        return $user === null
+            ? app(ReservarSinCuenta::class)->handle($request->datos(), $odontologo, $eleccion->servicio, $eleccion->inicio())
+            : app(ReservarCita::class)->handle($user->titular, $odontologo, $eleccion->servicio, $eleccion->inicio(), $user);
     }
 }

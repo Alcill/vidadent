@@ -7,7 +7,7 @@ enum TipoEvento: string
     case IngresoCorrecto = 'ingreso_correcto';
     case IngresoFallido = 'ingreso_fallido';
     case LimiteAlcanzado = 'limite_alcanzado';
-    case LimiteCodigos = 'limite_codigos';
+    case LimiteReservas = 'limite_reservas';
     case ContrasenaCambiada = 'contrasena_cambiada';
     case ContrasenaRestablecida = 'contrasena_restablecida';
     case CambioCorreoPedido = 'cambio_correo_pedido';

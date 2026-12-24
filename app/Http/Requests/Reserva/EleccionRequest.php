@@ -9,6 +9,8 @@ use Illuminate\Foundation\Http\FormRequest;
 
 class EleccionRequest extends FormRequest
 {
+    private const PAGINAS = 100;
+
     /**
      * @return array<string, array<int, mixed>>
      */
@@ -19,17 +21,30 @@ class EleccionRequest extends FormRequest
 
     public function eleccion(): Eleccion
     {
-        $servicio = filter_var($this->query('servicio'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => PHP_INT_MAX]]);
-        $servicio = $servicio === false ? null : Servicio::activos()->find($servicio);
-        $dia = $servicio === null ? null : Fecha::valida($this->query('dia'));
+        $servicio = $this->entero('servicio', PHP_INT_MAX);
+        $servicio = $servicio === null ? null : Servicio::activos()->find($servicio);
+
+        return $this->con($servicio ?? Servicio::sugerido(), $servicio !== null || $this->query('servicio') === null);
+    }
+
+    protected function con(?Servicio $servicio, bool $elegido): Eleccion
+    {
+        $dia = $elegido ? Fecha::valida($this->query('dia')) : null;
 
         return new Eleccion(
             servicio: $servicio,
             dia: $dia,
             hora: $dia === null ? null : $this->conForma('hora', '/^([01]\d|2[0-3]):[0-5]\d$/D'),
-            mes: $this->conForma('mes', '/^20\d\d-(0[1-9]|1[0-2])$/D'),
-            paso: $this->conForma('paso', '/^(datos|codigo)$/D'),
+            paso: $this->conForma('paso', '/^horas$/D'),
+            pagina: $this->entero('pagina', self::PAGINAS),
         );
+    }
+
+    private function entero(string $campo, int $maximo): ?int
+    {
+        $valor = filter_var($this->query($campo), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => $maximo]]);
+
+        return $valor === false ? null : $valor;
     }
 
     private function conForma(string $campo, string $forma): ?string

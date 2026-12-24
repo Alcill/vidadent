@@ -35,6 +35,6 @@ class CitaPorEnlaceController extends Controller
             return $destino->with('error', $e->getMessage());
         }
 
-        return $destino->with('status', 'Cancelamos tu cita. La hora quedó libre.');
+        return $destino->with('status', 'Cita cancelada.');
     }
 }

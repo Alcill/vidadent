@@ -14,13 +14,10 @@ return [
 
     'citas_pendientes' => 2,
 
-    'codigo_minutos' => 10,
+    // Por hora, sin cuenta
+    'reservas_por_conexion' => 10,
 
-    'codigo_intentos' => 5,
-
-    'codigo_segundos_reenvio' => 60,
-
-    'codigos_por_hora' => 5,
+    'errores_por_conexion' => 30,
 
     'telefono' => env('CONSULTORIO_TELEFONO'),
 

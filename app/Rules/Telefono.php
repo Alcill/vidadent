@@ -13,10 +13,10 @@ class Telefono implements ValidationRule
             return null;
         }
 
-        $limpio = (string) preg_replace('/[\s().-]+/', '', $valor);
+        $limpio = (string) preg_replace(['/[\s().-]+/', '/^00(?=\d{9})/'], ['', '+'], $valor);
 
-        if (preg_match('/^\d{8}$/D', $limpio)) {
-            return '+591'.$limpio;
+        if (preg_match('/^(?:591)?(\d{8})$/D', $limpio, $partes)) {
+            return '+591'.$partes[1];
         }
 
         return preg_match('/^\+[1-9]\d{7,14}$/D', $limpio) ? $limpio : null;
@@ -25,7 +25,7 @@ class Telefono implements ValidationRule
     public function validate(string $attribute, mixed $value, Closure $fail): void
     {
         if (self::normalizar($value) === null) {
-            $fail('Escribe 8 dígitos, o el número con + y el código de tu país.');
+            $fail('Escribe 8 números. Si es de otro país, empieza con +.');
         }
     }
 }

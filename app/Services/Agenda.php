@@ -37,6 +37,20 @@ class Agenda
     }
 
     /**
+     * La que sigue ese día, o la última.
+     */
+    public function elegida(Odontologo $odontologo, CarbonImmutable $dia): ?Cita
+    {
+        $citas = Cita::whereBelongsTo($odontologo)->conDetalle()
+            ->where('estado', '!=', EstadoCita::Cancelada)
+            ->whereBetween('inicio', [$dia->utc(), $dia->endOfDay()->utc()])
+            ->orderBy('inicio')
+            ->get();
+
+        return $citas->first(fn (Cita $cita): bool => $cita->estado === EstadoCita::Reservada && $cita->fin > now()) ?? $citas->last();
+    }
+
+    /**
      * @return array{total: int, citas: list<array<string, mixed>>}
      */
     public function porResolver(Odontologo $odontologo): array

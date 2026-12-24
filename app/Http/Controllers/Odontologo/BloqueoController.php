@@ -8,11 +8,32 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Odontologo\BloqueoRequest;
 use App\Http\Resources\ChoqueResource;
 use App\Models\Bloqueo;
+use App\Models\User;
+use App\Support\Fecha;
+use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
+use Inertia\Inertia;
+use Inertia\Response;
 
 class BloqueoController extends Controller
 {
+    public function index(#[CurrentUser] User $user): Response
+    {
+        $odontologo = $user->odontologo ?? abort(403);
+        Gate::authorize('gestionarHorario', $odontologo);
+
+        return Inertia::render('bloqueos', [
+            'bloqueos' => $odontologo->bloqueos()->where('fin', '>', now())->orderBy('inicio')->get()->map(fn (Bloqueo $bloqueo): array => [
+                'id' => $bloqueo->id,
+                'cuando' => Fecha::rango($bloqueo->inicio, $bloqueo->fin),
+                'motivo' => $bloqueo->motivo,
+            ]),
+            'hoy' => Fecha::hoy()->toDateString(),
+            'choque' => session('choque'),
+        ]);
+    }
+
     public function store(BloqueoRequest $request, CrearBloqueo $crear): RedirectResponse
     {
         try {
@@ -24,10 +45,10 @@ class BloqueoController extends Controller
                 $request->confirmadas(),
             );
         } catch (ChoqueConCitas $e) {
-            return to_route('horarios')->with('choque', ChoqueResource::desde($e));
+            return to_route('bloqueos')->with('choque', ChoqueResource::desde($e));
         }
 
-        return to_route('horarios')->with('status', 'Creamos el bloqueo.');
+        return to_route('bloqueos')->with('status', 'Bloqueo creado.');
     }
 
     public function destroy(Bloqueo $bloqueo): RedirectResponse
@@ -36,6 +57,6 @@ class BloqueoController extends Controller
 
         $bloqueo->delete();
 
-        return to_route('horarios')->with('status', 'Quitamos el bloqueo. Esas horas vuelven a estar libres.');
+        return to_route('bloqueos')->with('status', 'Bloqueo quitado.');
     }
 }

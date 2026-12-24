@@ -52,6 +52,13 @@ class Cita extends Model
             ->where('fin', '>', $inicio);
     }
 
+    /** @param  Builder<Cita>  $consulta */
+    #[Scope]
+    protected function conDetalle(Builder $consulta): void
+    {
+        $consulta->with(['paciente', 'servicio', 'creador', 'historial' => fn ($h) => $h->with('user')->orderBy('id')]);
+    }
+
     public function porEmpezar(): bool
     {
         return $this->estado === EstadoCita::Reservada && $this->inicio > now();

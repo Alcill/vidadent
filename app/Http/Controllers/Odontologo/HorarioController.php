@@ -7,10 +7,8 @@ use App\Exceptions\ChoqueConCitas;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Odontologo\HorarioRequest;
 use App\Http\Resources\ChoqueResource;
-use App\Models\Bloqueo;
 use App\Models\Horario;
 use App\Models\User;
-use App\Support\Fecha;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Gate;
@@ -30,12 +28,6 @@ class HorarioController extends Controller
                 'desde' => substr($horario->desde, 0, 5),
                 'hasta' => substr($horario->hasta, 0, 5),
             ]),
-            'bloqueos' => $odontologo->bloqueos()->where('fin', '>', now())->orderBy('inicio')->get()->map(fn (Bloqueo $bloqueo): array => [
-                'id' => $bloqueo->id,
-                'cuando' => Fecha::rango($bloqueo->inicio, $bloqueo->fin),
-                'motivo' => $bloqueo->motivo,
-            ]),
-            'hoy' => Fecha::hoy()->toDateString(),
             'choque' => session('choque'),
         ]);
     }
@@ -48,6 +40,6 @@ class HorarioController extends Controller
             return to_route('horarios')->with('choque', ChoqueResource::desde($e));
         }
 
-        return to_route('horarios')->with('status', 'Guardamos tu horario.');
+        return to_route('horarios')->with('status', 'Horario guardado.');
     }
 }

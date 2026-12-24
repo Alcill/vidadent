@@ -8,6 +8,7 @@ use Illuminate\Database\Eloquent\Attributes\Scope;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Str;
 
 /**
  * @property int $id
@@ -31,6 +32,21 @@ class Servicio extends Model
     protected function activos(Builder $consulta): void
     {
         $consulta->where('activo', true)->orderBy('duracion_minutos')->orderBy('nombre');
+    }
+
+    /**
+     * El que se marca solo al agendar.
+     */
+    public static function sugerido(): ?self
+    {
+        $activos = self::query()->activos()->get();
+
+        return $activos->first(fn (self $servicio): bool => $servicio->esConsulta()) ?? $activos->first();
+    }
+
+    public function esConsulta(): bool
+    {
+        return Str::startsWith(Str::lower($this->nombre), 'consulta');
     }
 
     /**

@@ -170,7 +170,7 @@ return [
         'current_password' => 'contraseña actual',
         'email' => 'correo',
         'nombre' => 'nombre',
-        'telefono' => 'teléfono',
+        'telefono' => 'celular',
         'password' => 'contraseña',
     ],
 

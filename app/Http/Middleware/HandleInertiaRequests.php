@@ -9,7 +9,7 @@ class HandleInertiaRequests extends Middleware
 {
     private const AVISOS = [
         'verification-link-sent' => 'Te enviamos un enlace nuevo a tu correo.',
-        'two-factor-authentication-enabled' => 'Escanea el código para terminar.',
+        'two-factor-authentication-enabled' => null,
         'two-factor-authentication-confirmed' => 'La verificación en dos pasos quedó activa.',
         'two-factor-authentication-disabled' => 'La verificación en dos pasos quedó desactivada.',
         'recovery-codes-generated' => 'Tus códigos anteriores ya no sirven. Guarda estos.',
@@ -28,7 +28,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'usuario' => $user ? ['nombre' => $user->name, 'rol' => $user->rol->value] : null,
-            'aviso' => self::AVISOS[$estado] ?? $estado,
+            'aviso' => array_key_exists($estado, self::AVISOS) ? self::AVISOS[$estado] : $estado,
             'error' => $request->session()->get('error'),
         ];
     }

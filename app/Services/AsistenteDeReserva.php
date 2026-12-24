@@ -4,7 +4,6 @@ namespace App\Services;
 
 use App\Enums\EstadoDia;
 use App\Enums\ModoReserva;
-use App\Exceptions\HoraOcupada;
 use App\Models\Cita;
 use App\Models\Odontologo;
 use App\Models\Servicio;
@@ -13,31 +12,32 @@ use App\Support\Eleccion;
 use App\Support\Fecha;
 use App\Support\ReservaEnCurso;
 use Carbon\CarbonImmutable;
-use Illuminate\Support\Str;
+use Closure;
 
+/**
+ * @phpstan-type Calculo Closure(string, string): list<DiaDisponible>
+ */
 class AsistenteDeReserva
 {
+    private const DIAS_POR_PAGINA = 35;
+
+    private const DESDE = '09:00';
+
     public function __construct(
         private Consultorio $consultorio,
         private Disponibilidad $disponibilidad,
-        private CodigoDeReserva $codigo,
     ) {}
 
     /**
      * @return array<string, mixed>
      */
-    public function pagina(Eleccion $eleccion, ?User $user, ReservaEnCurso $enCurso): array
+    public function paraPaciente(Eleccion $eleccion, ?User $user, ReservaEnCurso $enCurso): array
     {
         $odontologo = $this->consultorio->odontologo();
-        $servicios = $this->servicios();
-        $base = [
-            'conCuenta' => $user !== null,
-            'servicios' => $servicios,
-            'eleccion' => ['servicio' => $eleccion->servicio?->id, 'dia' => null, 'hora' => null],
-            'contacto' => $this->consultorio->contacto(),
-        ];
+        $servicio = $eleccion->servicio;
+        $base = ['contacto' => $this->consultorio->contacto()];
 
-        if ($odontologo === null || $servicios === []) {
+        if ($odontologo === null || $servicio === null) {
             return [...$base, 'paso' => 'cerrado'];
         }
 
@@ -45,140 +45,161 @@ class AsistenteDeReserva
             return [...$base, 'paso' => 'tope'];
         }
 
-        if ($eleccion->servicio === null) {
-            return [...$base, 'paso' => 'servicio', 'sugerido' => $this->sugerido($servicios)];
-        }
-
-        if ($eleccion->dia === null) {
-            return [...$base, 'paso' => 'dia', 'calendario' => $this->calendario($odontologo, $eleccion)];
-        }
-
-        $horas = $this->horas($odontologo, $eleccion->servicio, $eleccion->dia);
-
-        if ($horas === []) {
-            return [
-                ...$base,
-                'paso' => 'dia',
-                'calendario' => $this->calendario($odontologo, $eleccion),
-                'avisoPaso' => 'Ese día ya no tiene lugar. Elige otro.',
-            ];
-        }
-
-        $base['eleccion']['dia'] = $eleccion->dia;
-
-        if ($eleccion->hora === null || ! in_array($eleccion->hora, $horas, true)) {
-            return [
-                ...$base,
-                'paso' => 'hora',
-                'horas' => $horas,
-                'avisoPaso' => $eleccion->hora === null ? null : (new HoraOcupada)->getMessage(),
-            ];
-        }
-
-        $base['eleccion']['hora'] = $eleccion->hora;
-
-        return [...$base, ...$this->cierre($eleccion, $user, $enCurso)];
+        return [
+            ...$base,
+            'servicios' => $this->servicios(),
+            'persona' => $user?->titular?->nombre,
+            'datos' => $user === null ? $enCurso->datos() : null,
+            ...$this->recorrer(
+                $eleccion,
+                fn (string $desde, string $hasta): array => $this->disponibilidad->calcular($odontologo, $servicio, $desde, $hasta, ModoReserva::Paciente),
+                conLimite: true,
+            ),
+        ];
     }
 
     /**
      * @return array<string, mixed>
      */
-    private function cierre(Eleccion $eleccion, ?User $user, ReservaEnCurso $enCurso): array
+    public function paraAnotar(Eleccion $eleccion, Odontologo $odontologo): array
     {
-        if ($user !== null) {
-            return ['paso' => 'confirmar', 'persona' => ['nombre' => $user->titular?->nombre, 'telefono' => $user->titular?->telefono]];
+        $servicio = $eleccion->servicio;
+
+        if ($servicio === null) {
+            return ['paso' => 'cerrado'];
         }
 
-        $datos = $enCurso->datos();
-
-        return match (true) {
-            $datos === null || $eleccion->paso === 'datos' => ['paso' => 'datos', 'datos' => $datos],
-            $enCurso->comprobado() => ['paso' => 'confirmar', 'persona' => ['nombre' => $datos->nombre, 'telefono' => $datos->telefono]],
-            $eleccion->paso === 'codigo' => [
-                'paso' => 'codigo',
-                'correo' => $datos->correo,
-                'espera' => $this->codigo->segundosParaReenviar($datos->correo),
-            ],
-            default => ['paso' => 'datos', 'datos' => $datos],
-        };
+        return ['servicios' => $this->servicios(), ...$this->recorrer(
+            $eleccion,
+            fn (string $desde, string $hasta): array => $this->disponibilidad->calcular($odontologo, $servicio, $desde, $hasta, ModoReserva::Odontologo),
+        )];
     }
 
     /**
-     * @return list<array{id: int, nombre: string, duracion: int, precio: string|null}>
+     * @return array<string, mixed>
+     */
+    public function paraMover(Eleccion $eleccion, Cita $cita): array
+    {
+        return $this->recorrer(
+            $eleccion,
+            fn (string $desde, string $hasta): array => array_map(
+                fn (DiaDisponible $dia): DiaDisponible => $dia->sin($cita->inicio),
+                $this->disponibilidad->paraMover($cita, $desde, $hasta),
+            ),
+        );
+    }
+
+    /**
+     * @return list<array{id: int, nombre: string}>
      */
     public function servicios(): array
     {
-        return array_values(Servicio::activos()->get()->map(fn (Servicio $servicio): array => [
-            'id' => $servicio->id,
-            'nombre' => $servicio->nombre,
-            'duracion' => $servicio->duracion_minutos,
-            'precio' => $servicio->precio,
-        ])->all());
+        return array_values(Servicio::activos()->get()
+            ->sortByDesc(fn (Servicio $servicio): bool => $servicio->esConsulta())
+            ->map(fn (Servicio $servicio): array => $servicio->only(['id', 'nombre']))
+            ->all());
+    }
+
+    /**
+     * @param  Calculo  $calcular
+     * @return array<string, mixed>
+     */
+    private function recorrer(Eleccion $eleccion, Closure $calcular, bool $conLimite = false): array
+    {
+        $elegido = ['servicio' => $eleccion->servicio?->id, 'dia' => null, 'hora' => null];
+
+        if ($eleccion->dia === null) {
+            return ['paso' => 'dia', 'eleccion' => $elegido, ...$this->calendario($eleccion, $calcular, $conLimite)];
+        }
+
+        [$dia] = $calcular($eleccion->dia, $eleccion->dia);
+
+        if ($dia->inicios === []) {
+            return [
+                'paso' => 'dia',
+                'eleccion' => $elegido,
+                'avisoPaso' => 'Ese día ya no tiene lugar.',
+                ...$this->calendario($eleccion, $calcular, $conLimite),
+            ];
+        }
+
+        $horas = array_map(Fecha::hora(...), $dia->inicios);
+        $sirve = in_array($eleccion->hora, $horas, true);
+        $elegido = [...$elegido, 'dia' => $dia->fecha, 'hora' => $sirve ? $eleccion->hora : $this->proponer($horas)];
+
+        return [
+            'paso' => match (true) {
+                $sirve => 'datos',
+                $eleccion->paso === 'horas' => 'horas',
+                default => 'hora',
+            },
+            'eleccion' => $elegido,
+            'horas' => $horas,
+            'pagina' => $this->paginaDe($dia->fecha),
+            'avisoPaso' => $sirve || $eleccion->hora === null ? null : 'Esa hora no está libre.',
+        ];
+    }
+
+    /**
+     * La primera desde las nueve.
+     *
+     * @param  non-empty-list<string>  $horas
+     */
+    private function proponer(array $horas): string
+    {
+        return array_find($horas, fn (string $hora): bool => $hora >= self::DESDE) ?? $horas[0];
+    }
+
+    /**
+     * @param  Calculo  $calcular
+     * @return array{calendario: array{dias: list<array{fecha: string, estado: string}>, anterior: int|null, siguiente: int|null}, pronto: array{dia: string, hora: string}|null}
+     */
+    private function calendario(Eleccion $eleccion, Closure $calcular, bool $conLimite): array
+    {
+        $limite = Fecha::hoy()->addDays(config()->integer('vidadent.dias_maximo'));
+        $pagina = $eleccion->pagina ?? ($eleccion->dia === null ? 1 : $this->paginaDe($eleccion->dia));
+        $pagina = max(1, $conLimite ? min($pagina, $this->paginaDe($limite->toDateString())) : $pagina);
+        $primero = $this->lunes()->addDays(($pagina - 1) * self::DIAS_POR_PAGINA);
+        $ultimo = $primero->addDays(self::DIAS_POR_PAGINA - 1);
+
+        return [
+            'calendario' => [
+                'dias' => array_map(fn (DiaDisponible $dia): array => [
+                    'fecha' => $dia->fecha,
+                    'estado' => $dia->color(),
+                ], $calcular($primero->toDateString(), $ultimo->toDateString())),
+                'anterior' => $pagina > 1 ? $pagina - 1 : null,
+                'siguiente' => $conLimite && $ultimo >= $limite ? null : $pagina + 1,
+            ],
+            'pronto' => $this->pronto($calcular(Fecha::hoy()->toDateString(), $limite->toDateString())),
+        ];
+    }
+
+    /**
+     * @param  list<DiaDisponible>  $dias
+     * @return array{dia: string, hora: string}|null
+     */
+    private function pronto(array $dias): ?array
+    {
+        $dia = array_find($dias, fn (DiaDisponible $dia): bool => $dia->estado === EstadoDia::Libre);
+        $horas = array_map(Fecha::hora(...), $dia->inicios ?? []);
+
+        return $dia === null || $horas === [] ? null : ['dia' => $dia->fecha, 'hora' => $this->proponer($horas)];
+    }
+
+    private function paginaDe(string $fecha): int
+    {
+        return 1 + intdiv((int) $this->lunes()->diffInDays(Fecha::dia($fecha)), self::DIAS_POR_PAGINA);
+    }
+
+    private function lunes(): CarbonImmutable
+    {
+        return Fecha::hoy()->startOfWeek(CarbonImmutable::MONDAY);
     }
 
     private function alcanzoElTope(User $user): bool
     {
         return Cita::pendientes()->whereRelation('paciente', 'user_id', $user->id)->count()
             >= config()->integer('vidadent.citas_pendientes');
-    }
-
-    /**
-     * @param  list<array{id: int, nombre: string, duracion: int, precio: string|null}>  $servicios
-     */
-    private function sugerido(array $servicios): ?string
-    {
-        return array_find($servicios, fn (array $s): bool => Str::startsWith(Str::lower($s['nombre']), 'consulta'))['nombre'] ?? null;
-    }
-
-    /**
-     * @return list<string>
-     */
-    private function horas(Odontologo $odontologo, Servicio $servicio, string $dia): array
-    {
-        [$resultado] = $this->disponibilidad->calcular($odontologo, $servicio, $dia, $dia, ModoReserva::Paciente);
-
-        return array_map(Fecha::hora(...), $resultado->inicios);
-    }
-
-    /**
-     * @return array{mes: string, anterior: string|null, siguiente: string|null, dias: list<array{fecha: string, estado: string}>}
-     */
-    private function calendario(Odontologo $odontologo, Eleccion $eleccion): array
-    {
-        /** @var Servicio $servicio */
-        $servicio = $eleccion->servicio;
-        $primero = Fecha::hoy()->addDays(config()->integer('vidadent.dias_minimo'))->startOfMonth();
-        $ultimo = Fecha::hoy()->addDays(config()->integer('vidadent.dias_maximo'))->startOfMonth();
-        $pedido = $eleccion->mes ?? ($eleccion->dia === null ? null : substr($eleccion->dia, 0, 7));
-        $mes = $pedido === null ? $primero : Fecha::dia("{$pedido}-01")->max($primero)->min($ultimo);
-        $dias = $this->dias($odontologo, $servicio, $mes);
-
-        if ($pedido === null && $mes < $ultimo && ! array_any($dias, fn (array $dia): bool => in_array($dia['estado'], ['libre', 'pocas'], true))) {
-            $mes = $mes->addMonth();
-            $dias = $this->dias($odontologo, $servicio, $mes);
-        }
-
-        return [
-            'mes' => $mes->format('Y-m'),
-            'anterior' => $mes > $primero ? $mes->subMonth()->format('Y-m') : null,
-            'siguiente' => $mes < $ultimo ? $mes->addMonth()->format('Y-m') : null,
-            'dias' => $dias,
-        ];
-    }
-
-    /**
-     * @return list<array{fecha: string, estado: string}>
-     */
-    private function dias(Odontologo $odontologo, Servicio $servicio, CarbonImmutable $mes): array
-    {
-        return array_map(fn (DiaDisponible $dia): array => [
-            'fecha' => $dia->fecha,
-            'estado' => match ($dia->estado) {
-                EstadoDia::Libre => $dia->porcentajeOcupado < 50 ? 'libre' : 'pocas',
-                EstadoDia::Completo => 'lleno',
-                EstadoDia::Cerrado => 'cerrado',
-                EstadoDia::FueraDeRango => 'fuera',
-            },
-        ], $this->disponibilidad->calcular($odontologo, $servicio, $mes->toDateString(), $mes->endOfMonth()->toDateString(), ModoReserva::Paciente));
     }
 }

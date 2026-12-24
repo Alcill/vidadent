@@ -38,8 +38,6 @@ class AgendaRequest extends FormRequest
 
         $id = filter_var($this->query('cita'), FILTER_VALIDATE_INT, ['options' => ['min_range' => 1, 'max_range' => PHP_INT_MAX]]);
 
-        return $id === false ? abort(404) : Cita::whereBelongsTo($this->odontologo())
-            ->with(['paciente', 'servicio', 'creador', 'historial' => fn ($h) => $h->with('user')->orderBy('id')])
-            ->findOrFail($id);
+        return $id === false ? abort(404) : Cita::whereBelongsTo($this->odontologo())->conDetalle()->findOrFail($id);
     }
 }

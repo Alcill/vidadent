@@ -139,9 +139,7 @@ class CargarAgendaDemo
 
     private function crearVivida(Odontologo $odontologo, Servicio $servicio, CarbonImmutable $inicio, CarbonImmutable $fin, EstadoCita $estado): void
     {
-        $persona = $this->persona();
-        $paciente = Paciente::whereNull('user_id')->where('correo', $persona->correo)->first()
-            ?? Paciente::forceCreate(['nombre' => $persona->nombre, 'telefono' => $persona->telefono, 'correo' => $persona->correo]);
+        $paciente = $this->paciente();
         $datos = [
             'paciente_id' => $paciente->id,
             'odontologo_id' => $odontologo->id,
@@ -199,20 +197,28 @@ class CargarAgendaDemo
                 return;
             }
 
-            $this->reservar->handle($this->persona(), $odontologo, $servicio, $dia->inicios[$azar->getInt(0, count($dia->inicios) - 1)]);
+            $paciente = $this->paciente();
+            $this->reservar->handle(
+                new DatosDeInvitado($paciente->nombre, $paciente->telefono),
+                $odontologo,
+                $servicio,
+                $dia->inicios[$azar->getInt(0, count($dia->inicios) - 1)],
+            );
             $this->creadas++;
         }
     }
 
-    private function persona(): DatosDeInvitado
+    private function paciente(): Paciente
     {
         $apellidos = count(self::APELLIDOS);
         $numero = $this->ultimaPersona + intdiv($this->creadas, 2 * $apellidos) * $apellidos + $this->creadas % $apellidos;
 
-        return new DatosDeInvitado(
-            self::NOMBRES[$numero % count(self::NOMBRES)].' '.self::APELLIDOS[$numero % count(self::APELLIDOS)],
-            sprintf('+5910000%04d', $numero + 1),
-            sprintf('demo-%03d@example.com', $numero + 1),
-        );
+        $correo = sprintf('demo-%03d@example.com', $numero + 1);
+
+        return Paciente::whereNull('user_id')->where('correo', $correo)->first() ?? Paciente::forceCreate([
+            'nombre' => self::NOMBRES[$numero % count(self::NOMBRES)].' '.self::APELLIDOS[$numero % count(self::APELLIDOS)],
+            'telefono' => sprintf('+5910000%04d', $numero + 1),
+            'correo' => $correo,
+        ]);
     }
 }

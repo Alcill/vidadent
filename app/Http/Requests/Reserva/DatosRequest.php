@@ -10,10 +10,7 @@ class DatosRequest extends EleccionRequest
 {
     protected function prepareForValidation(): void
     {
-        $this->merge([
-            'nombre' => is_string($this->input('nombre')) ? Str::squish($this->input('nombre')) : null,
-            'correo' => is_string($this->input('correo')) ? Str::lower(trim($this->input('correo'))) : null,
-        ]);
+        $this->merge(['nombre' => is_string($this->input('nombre')) ? Str::squish($this->input('nombre')) : null]);
     }
 
     /**
@@ -21,10 +18,26 @@ class DatosRequest extends EleccionRequest
      */
     public function rules(): array
     {
+        if ($this->user() !== null) {
+            return [];
+        }
+
         return [
             'nombre' => ['required', 'string', 'max:255'],
-            'telefono' => ['required', 'string', new Telefono],
-            'correo' => ['required', 'string', 'email', 'max:255'],
+            'celular' => ['required', 'string', 'max:40', new Telefono],
+            'asunto' => ['prohibited'],
+        ];
+    }
+
+    /**
+     * @return array<string, string>
+     */
+    public function messages(): array
+    {
+        return [
+            'nombre.required' => 'Escribe tu nombre.',
+            'celular.required' => 'Escribe tu celular.',
+            'asunto.prohibited' => 'No pudimos agendar. Vuelve a intentarlo.',
         ];
     }
 
@@ -32,8 +45,7 @@ class DatosRequest extends EleccionRequest
     {
         return new DatosDeInvitado(
             $this->string('nombre')->value(),
-            (string) Telefono::normalizar($this->input('telefono')),
-            $this->string('correo')->value(),
+            (string) Telefono::normalizar($this->input('celular')),
         );
     }
 }

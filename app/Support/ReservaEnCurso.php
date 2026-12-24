@@ -2,9 +2,9 @@
 
 namespace App\Support;
 
+use App\Enums\EstadoCita;
 use App\Models\Cita;
 use Illuminate\Contracts\Session\Session;
-use Illuminate\Support\Str;
 
 class ReservaEnCurso
 {
@@ -12,72 +12,49 @@ class ReservaEnCurso
 
     public function __construct(private Session $sesion) {}
 
-    public function token(): string
+    /**
+     * Tal como los escribió.
+     *
+     * @return array{nombre: string, celular: string}|null
+     */
+    public function datos(): ?array
     {
-        if (! is_string($this->sesion->get('reserva.token'))) {
-            $this->sesion->put('reserva.token', Str::random(40));
-        }
-
-        return $this->sesion->get('reserva.token');
+        return $this->sesion->get('reserva.datos');
     }
 
-    public function datos(): ?DatosDeInvitado
+    public function guardar(string $nombre, string $celular): void
     {
-        $datos = $this->sesion->get('reserva.datos');
-
-        return $datos === null ? null : new DatosDeInvitado(...$datos);
-    }
-
-    public function guardar(DatosDeInvitado $datos): void
-    {
-        if ($this->datos()?->correo !== $datos->correo) {
-            $this->sesion->forget('reserva.comprobado');
-        }
-
-        $this->sesion->put('reserva.datos', (array) $datos);
-    }
-
-    public function marcarComprobado(string $correo): void
-    {
-        $this->sesion->put('reserva.comprobado', ['correo' => $correo, 'hasta' => $this->vence()]);
-    }
-
-    public function comprobado(): bool
-    {
-        $comprobado = $this->sesion->get('reserva.comprobado');
-        $datos = $this->datos();
-
-        return $datos !== null
-            && $comprobado !== null
-            && $comprobado['correo'] === $datos->correo
-            && $comprobado['hasta'] > now()->getTimestamp();
+        $this->sesion->put('reserva.datos', ['nombre' => $nombre, 'celular' => $celular]);
     }
 
     public function terminar(Cita $cita): void
     {
-        $datos = $this->sesion->get('reserva.datos');
-        $this->sesion->forget('reserva');
-        $this->sesion->put('reserva.lista', ['cita' => $cita->id, 'datos' => $datos, 'hasta' => $this->vence()]);
+        $this->sesion->forget('reserva.datos');
+        $this->sesion->put('reserva.lista', [
+            'cita' => $cita->id,
+            'hasta' => now()->addMinutes(self::MINUTOS)->getTimestamp(),
+        ]);
     }
 
-    /**
-     * @return array{Cita, ?DatosDeInvitado}|null
-     */
-    public function lista(): ?array
+    public function lista(): ?Cita
     {
         $lista = $this->sesion->get('reserva.lista');
 
-        if ($lista === null || $lista['hasta'] <= now()->getTimestamp()) {
-            return null;
-        }
-
-        $cita = Cita::with(['servicio', 'paciente.user'])->whereKey($lista['cita'])->first();
-
-        return $cita === null ? null : [$cita, $lista['datos'] === null ? null : new DatosDeInvitado(...$lista['datos'])];
+        return $lista === null || $lista['hasta'] <= now()->getTimestamp()
+            ? null
+            : Cita::with(['servicio', 'paciente'])->whereKey($lista['cita'])->first();
     }
 
-    private function vence(): int
+    /**
+     * El segundo toque del botón.
+     */
+    public function yaReservo(Eleccion $eleccion): bool
     {
-        return now()->addMinutes(self::MINUTOS)->getTimestamp();
+        $cita = $this->lista();
+
+        return $cita !== null
+            && $cita->estado === EstadoCita::Reservada
+            && $cita->servicio_id === $eleccion->servicio?->id
+            && $cita->inicio->equalTo($eleccion->inicio());
     }
 }

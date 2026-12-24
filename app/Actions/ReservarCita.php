@@ -107,7 +107,7 @@ class ReservarCita
             ->count();
 
         if ($pendientes >= $tope) {
-            throw new TopeDeCitas($tope);
+            throw new TopeDeCitas($tope, $paciente->user_id !== null);
         }
     }
 }

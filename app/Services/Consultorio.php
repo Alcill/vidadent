@@ -2,10 +2,8 @@
 
 namespace App\Services;
 
-use App\Models\Cita;
 use App\Models\Horario;
 use App\Models\Odontologo;
-use App\Support\Fecha;
 use Illuminate\Support\Collection;
 
 class Consultorio
@@ -27,15 +25,6 @@ class Consultorio
             'whatsapp' => $this->numeroWhatsapp() === null ? null : 'https://wa.me/'.$this->numeroWhatsapp(),
             'direccion' => $this->dato('direccion'),
         ];
-    }
-
-    public function whatsappDe(Cita $cita): ?string
-    {
-        $numero = $this->numeroWhatsapp();
-
-        return $numero === null ? null : "https://wa.me/{$numero}?text=".rawurlencode(
-            "Hola, reservé {$cita->servicio->nombre} para el ".Fecha::larga($cita->inicio).', a las '.Fecha::hora($cita->inicio).'.',
-        );
     }
 
     /**
@@ -62,7 +51,7 @@ class Consultorio
 
     /**
      * @param  list<array{dia: string, tramos: list<array{desde: string, hasta: string}>}>  $semana
-     * @return list<array{dias: string, horas: string}>
+     * @return list<array{dias: string, horas: list<string>}>
      */
     public function resumen(array $semana): array
     {
@@ -89,7 +78,7 @@ class Consultorio
                 2 => $grupo['dias'][0].' y '.mb_strtolower($grupo['dias'][1]),
                 default => $grupo['dias'][0].' a '.mb_strtolower(end($grupo['dias'])),
             },
-            'horas' => implode(' y ', array_map(fn (array $t): string => "{$t['desde']} a {$t['hasta']}", $grupo['tramos'])),
+            'horas' => array_map(fn (array $t): string => "{$t['desde']} a {$t['hasta']}", $grupo['tramos']),
         ], $grupos);
     }
 

@@ -9,16 +9,14 @@ class CandadoDePersona
 {
     public static function tomar(Paciente $paciente): void
     {
-        match (true) {
-            $paciente->user_id !== null => self::esperar("cuenta:{$paciente->user_id}"),
-            $paciente->correo !== null => self::porCorreo($paciente->correo),
-            default => null,
-        };
+        $paciente->user_id === null
+            ? self::porTelefono($paciente->telefono)
+            : self::esperar("cuenta:{$paciente->user_id}");
     }
 
-    public static function porCorreo(string $correo): void
+    public static function porTelefono(string $telefono): void
     {
-        self::esperar("correo:{$correo}");
+        self::esperar("telefono:{$telefono}");
     }
 
     private static function esperar(string $clave): void

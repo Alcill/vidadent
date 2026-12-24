@@ -47,7 +47,7 @@ class MisCitasController extends Controller
             return to_route('mis-citas')->with('error', $e->getMessage());
         }
 
-        return to_route('mis-citas')->with('status', 'Cancelamos tu cita. La hora quedó libre.');
+        return to_route('mis-citas')->with('status', 'Cita cancelada.');
     }
 
     /**

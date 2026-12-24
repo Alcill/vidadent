@@ -15,10 +15,9 @@ class PortadaController extends Controller
         $semana = $odontologo === null ? [] : $consultorio->semana($odontologo);
 
         return Inertia::render('portada', [
-            'semana' => $semana,
-            'resumen' => $consultorio->resumen($semana),
+            'horario' => $consultorio->resumen($semana),
             'servicios' => $odontologo === null ? [] : $asistente->servicios(),
-            'contacto' => $consultorio->contacto(),
+            'whatsapp' => $consultorio->contacto()['whatsapp'],
         ]);
     }
 }
