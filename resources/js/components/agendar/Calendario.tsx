@@ -1,6 +1,7 @@
 import { Link } from '@inertiajs/react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import type { KeyboardEvent } from 'react';
+import { saltos } from '@/lib/calendario';
 import { diaLargo, mayuscula, partesDelDia } from '@/lib/citas';
 import type { DiaCalendario, EnElDia, Ir } from '@/lib/recorrido';
 
@@ -19,13 +20,6 @@ const palabras: Record<DiaCalendario['estado'], string> = {
 };
 
 const leyenda = ['libre', 'pocas', 'lleno'] as const;
-
-const saltos: Record<string, number> = {
-    ArrowLeft: -1,
-    ArrowRight: 1,
-    ArrowUp: -7,
-    ArrowDown: 7,
-};
 
 function saltar(evento: KeyboardEvent<HTMLUListElement>) {
     const salto = saltos[evento.key];

@@ -2,9 +2,12 @@ import { useForm } from '@inertiajs/react';
 import { useState } from 'react';
 import Boton from '@/components/Boton';
 import Campo from '@/components/Campo';
+import CampoFecha from '@/components/CampoFecha';
 import type { Choque } from '@/components/DialogoChoque';
 import DialogoChoque from '@/components/DialogoChoque';
 import Selector from '@/components/Selector';
+import type { Cerrados } from '@/lib/calendario';
+import { esFecha } from '@/lib/calendario';
 import { horas } from '@/lib/horas';
 import { cn } from '@/lib/utils';
 import { crear } from '@/routes/bloqueos';
@@ -15,9 +18,9 @@ const tipos = {
     dias: 'Varios días',
 };
 
-type Props = { hoy: string };
+type Props = { hoy: string; cerrados: Cerrados };
 
-export default function FormularioBloqueo({ hoy }: Props) {
+export default function FormularioBloqueo({ hoy, cerrados }: Props) {
     const form = useForm({
         tipo: 'horas' as keyof typeof tipos,
         fecha: '',
@@ -84,27 +87,29 @@ export default function FormularioBloqueo({ hoy }: Props) {
                     data.tipo === 'dias' && 'sm:grid-cols-2',
                 )}
             >
-                <Campo
+                <CampoFecha
                     nombre="fecha"
                     etiqueta={data.tipo === 'dias' ? 'Desde' : 'Día'}
-                    type="date"
+                    valor={data.fecha}
+                    hoy={hoy}
                     min={hoy}
-                    value={data.fecha}
-                    onChange={(e) => setData('fecha', e.target.value)}
-                    required
+                    cerrados={cerrados}
+                    onCambiar={(fecha) => setData('fecha', fecha)}
                     error={errors.fecha}
                 />
                 {data.tipo === 'dias' && (
-                    <Campo
+                    <CampoFecha
                         nombre="ultima_fecha"
                         etiqueta="Hasta"
-                        type="date"
-                        min={data.fecha || hoy}
-                        value={data.ultima_fecha}
-                        onChange={(e) =>
-                            setData('ultima_fecha', e.target.value)
+                        valor={data.ultima_fecha}
+                        hoy={hoy}
+                        min={
+                            esFecha(data.fecha) && data.fecha > hoy
+                                ? data.fecha
+                                : hoy
                         }
-                        required
+                        cerrados={cerrados}
+                        onCambiar={(fecha) => setData('ultima_fecha', fecha)}
                         error={errors.ultima_fecha}
                     />
                 )}

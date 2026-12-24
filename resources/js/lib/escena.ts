@@ -1,8 +1,11 @@
+import { armarLogo, avanceDe, sacarMuela } from '@/lib/logo';
 import { crearRelieve } from '@/lib/relieve';
 import type { Relieve } from '@/lib/relieve';
 
 type Capas = {
     escena: HTMLElement;
+    fija: HTMLElement | null;
+    piezas: HTMLElement[];
     luz: HTMLElement;
     palabra: HTMLElement;
     muela: HTMLElement;
@@ -37,10 +40,17 @@ export function animarEscena(capas: Capas, mapaUrl: string): () => void {
     const pintar = (): void => {
         const { baja, x, y } = ahora;
 
-        capas.luz.style.transform = `translate3d(${-10 * x}px, ${0.15 * baja}px, 0)`;
-        capas.palabra.style.transform = `translate3d(${-10 * x}px, ${0.42 * baja - 4 * y}px, 0)`;
-        capas.muela.style.transform = `perspective(1100px) translate3d(${14 * x}px, ${-0.28 * baja + 8 * y}px, 0) rotateX(${-0.5 * GIRO * y}deg) rotateY(${GIRO * x}deg) rotateZ(${0.012 * baja}deg)`;
-        capas.sombra.style.opacity = `${Math.max(0, 1 - baja / 260)}`;
+        if (capas.fija) {
+            const avance = avanceDe(baja, capas.escena, capas.fija);
+            sacarMuela(
+                avance,
+                { x, y, giro: GIRO },
+                { ...capas, fija: capas.fija },
+            );
+            armarLogo(avance, { x, y }, capas.piezas);
+        } else {
+            soltarCapas();
+        }
 
         const huella = `${x.toFixed(3)} ${y.toFixed(3)}`;
 
@@ -48,6 +58,15 @@ export function animarEscena(capas: Capas, mapaUrl: string): () => void {
             relieve.dibujar(x * RELIEVE, y * RELIEVE);
             dibujado = huella;
         }
+    };
+
+    const soltarCapas = (): void => {
+        const { baja, x, y } = ahora;
+
+        capas.luz.style.transform = `translate3d(${-10 * x}px, ${0.15 * baja}px, 0)`;
+        capas.palabra.style.transform = `translate3d(${-10 * x}px, ${0.42 * baja - 4 * y}px, 0)`;
+        capas.muela.style.transform = `perspective(1100px) translate3d(${14 * x}px, ${-0.28 * baja + 8 * y}px, 0) rotateX(${-0.5 * GIRO * y}deg) rotateY(${GIRO * x}deg) rotateZ(${0.012 * baja}deg)`;
+        capas.sombra.style.opacity = `${Math.max(0, 1 - baja / 260)}`;
     };
 
     const avanzar = (tiempo: number): void => {
@@ -174,6 +193,11 @@ export function animarEscena(capas: Capas, mapaUrl: string): () => void {
             capas.sombra,
         ]) {
             capa.removeAttribute('style');
+        }
+
+        for (const pieza of capas.piezas) {
+            pieza.style.removeProperty('transform');
+            pieza.style.removeProperty('opacity');
         }
     };
 }

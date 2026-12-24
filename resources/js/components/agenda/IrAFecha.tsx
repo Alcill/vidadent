@@ -1,15 +1,42 @@
 import { Link, router } from '@inertiajs/react';
 import { CalendarDays, ChevronLeft, ChevronRight } from 'lucide-react';
-import { sumarDias } from '@/lib/agenda';
+import { useRef, useState } from 'react';
+import Almanaque from '@/components/Almanaque';
+import type { Cerrados } from '@/lib/calendario';
+import { PRIMERA, sumarDias, ULTIMA } from '@/lib/calendario';
 
 type Props = {
     fecha: string;
+    hoy: string;
+    cerrados: Cerrados;
     salto: 1 | 7;
     url: (dia: string) => string;
 };
 
-export default function IrAFecha({ fecha, salto, url }: Props) {
+const BOTON = 'ir-a-una-fecha';
+
+export default function IrAFecha({ fecha, hoy, cerrados, salto, url }: Props) {
     const que = salto === 1 ? 'Día' : 'Semana';
+    const boton = useRef<HTMLButtonElement>(null);
+    const [abierto, setAbierto] = useState(false);
+
+    const ir = (dia: string) => {
+        setAbierto(false);
+
+        if (dia === fecha) {
+            return;
+        }
+
+        // La página nueva trae otro botón
+        router.visit(url(dia), {
+            onSuccess: () =>
+                requestAnimationFrame(() =>
+                    document
+                        .getElementById(BOTON)
+                        ?.focus({ preventScroll: true }),
+                ),
+        });
+    };
 
     return (
         <div className="flex gap-2">
@@ -27,27 +54,30 @@ export default function IrAFecha({ fecha, salto, url }: Props) {
             >
                 <ChevronRight className="size-6" aria-hidden />
             </Link>
-            <label className="redondo relative cursor-pointer has-focus-visible:outline-3 has-focus-visible:outline-offset-3 has-focus-visible:outline-blanco">
+            <button
+                ref={boton}
+                id={BOTON}
+                type="button"
+                aria-label="Ir a una fecha"
+                aria-haspopup="dialog"
+                aria-expanded={abierto}
+                onClick={() => setAbierto(true)}
+                className="redondo"
+            >
                 <CalendarDays className="size-5.5" aria-hidden />
-                <span className="sr-only">Ir a una fecha</span>
-                <input
-                    key={fecha}
-                    type="date"
-                    defaultValue={fecha}
-                    min="2020-01-01"
-                    max="2099-12-31"
-                    onClick={({ currentTarget }) => currentTarget.showPicker()}
-                    onChange={({ target }) => {
-                        if (
-                            target.value.startsWith('20') &&
-                            target.validity.valid
-                        ) {
-                            router.visit(url(target.value));
-                        }
-                    }}
-                    className="absolute inset-0 size-full cursor-pointer opacity-0"
+            </button>
+            {abierto && (
+                <Almanaque
+                    boton={boton}
+                    elegido={fecha}
+                    hoy={hoy}
+                    cerrados={cerrados}
+                    min={PRIMERA}
+                    max={ULTIMA}
+                    onCerrar={() => setAbierto(false)}
+                    onElegir={ir}
                 />
-            </label>
+            )}
         </div>
     );
 }

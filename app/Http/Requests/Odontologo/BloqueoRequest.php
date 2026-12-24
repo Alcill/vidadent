@@ -61,6 +61,8 @@ class BloqueoRequest extends FormRequest
     public function messages(): array
     {
         return [
+            'fecha.date_format' => 'Escribe la fecha así, 25/12/2026.',
+            'ultima_fecha.date_format' => 'Escribe la fecha así, 25/12/2026.',
             'fecha.after_or_equal' => 'Elige hoy o una fecha futura.',
             'ultima_fecha.after_or_equal' => 'El último día no puede ser antes del primero.',
         ];

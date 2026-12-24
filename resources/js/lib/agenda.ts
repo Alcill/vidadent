@@ -1,3 +1,4 @@
+import { sumarDias } from '@/lib/calendario';
 import { diaLargo } from '@/lib/citas';
 
 export type Estado = 'reservada' | 'atendida' | 'cancelada' | 'no_asistio';
@@ -162,13 +163,6 @@ export function cierreDe(dia: Dia): 'sin-horario' | 'bloqueado' | null {
     )
         ? null
         : 'bloqueado';
-}
-
-export function sumarDias(fecha: string, dias: number): string {
-    const momento = new Date(`${fecha}T00:00:00Z`);
-    momento.setUTCDate(momento.getUTCDate() + dias);
-
-    return momento.toISOString().slice(0, 10);
 }
 
 export function nombreDelDia(fecha: string, hoy: string): string {

@@ -99,12 +99,76 @@ class Agenda
     }
 
     /**
+     * Días de la semana sin horario y fechas bloqueadas enteras.
+     *
+     * @return array{semana: list<int>, rangos: list<array{desde: string, hasta: string}>}
+     */
+    public function cerrados(Odontologo $odontologo): array
+    {
+        $horarios = $this->horarios($odontologo);
+        $rangos = [];
+
+        foreach ($this->bloqueosUnidos($odontologo) as [$inicio, $fin]) {
+            $cierra = fn (CarbonImmutable $dia): bool => $horarios->has($dia->dayOfWeekIso)
+                && $horarios->get($dia->dayOfWeekIso)->every(fn (Horario $h): bool => $inicio <= $dia->setTimeFromTimeString($h->desde)
+                    && $fin >= $dia->setTimeFromTimeString($h->hasta));
+            $primero = $inicio->startOfDay();
+            $ultimo = $fin->subSecond()->startOfDay();
+            $desde = $cierra($primero) ? $primero : $primero->addDay();
+            $hasta = $cierra($ultimo) ? $ultimo : $ultimo->subDay();
+
+            if ($desde <= $hasta) {
+                $rangos[] = ['desde' => $desde->toDateString(), 'hasta' => $hasta->toDateString()];
+            }
+        }
+
+        return [
+            'semana' => array_values(array_filter(range(1, 7), fn (int $dia): bool => ! $horarios->has($dia))),
+            'rangos' => $rangos,
+        ];
+    }
+
+    /**
+     * Se lee una vez por página.
+     *
+     * @return Collection<int, Collection<int, Horario>>
+     */
+    private function horarios(Odontologo $odontologo): Collection
+    {
+        return $odontologo->horarios->toBase()->sortBy('desde')->groupBy('dia');
+    }
+
+    /**
+     * Los que se tocan cuentan como uno.
+     *
+     * @return list<array{CarbonImmutable, CarbonImmutable}>
+     */
+    private function bloqueosUnidos(Odontologo $odontologo): array
+    {
+        $unidos = [];
+
+        foreach ($odontologo->bloqueos()->orderBy('inicio')->get() as $bloqueo) {
+            $inicio = Fecha::local($bloqueo->inicio);
+            $fin = Fecha::local($bloqueo->fin);
+            $anterior = array_key_last($unidos);
+
+            if ($anterior !== null && $inicio <= $unidos[$anterior][1]) {
+                $unidos[$anterior][1] = $unidos[$anterior][1]->max($fin);
+            } else {
+                $unidos[] = [$inicio, $fin];
+            }
+        }
+
+        return $unidos;
+    }
+
+    /**
      * @return list<array<string, mixed>>
      */
     private function dias(Odontologo $odontologo, CarbonImmutable $primero, CarbonImmutable $ultimo): array
     {
         $entre = fn (Builder $c): Builder => $c->where('inicio', '<', $ultimo->addDay()->utc())->where('fin', '>', $primero->utc())->orderBy('inicio');
-        $horarios = $odontologo->horarios()->orderBy('desde')->get()->groupBy('dia');
+        $horarios = $this->horarios($odontologo);
         $bloqueos = Bloqueo::whereBelongsTo($odontologo)->tap($entre)->get();
         $citas = Cita::with(['paciente', 'servicio'])->whereBelongsTo($odontologo)->tap($entre)->get()
             ->groupBy(fn (Cita $cita): string => Fecha::local($cita->inicio)->toDateString());

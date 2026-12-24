@@ -8,6 +8,7 @@ import MarcoPanel from '@/layouts/MarcoPanel';
 import { useActualizar } from '@/lib/actualizar';
 import type { Ahora, CitaConDia, Dia } from '@/lib/agenda';
 import { hora, nombreDelDia } from '@/lib/agenda';
+import type { Cerrados } from '@/lib/calendario';
 import { mayuscula, partesDelDia } from '@/lib/citas';
 import { escalaDe } from '@/lib/escala';
 import { agenda, horarios } from '@/routes';
@@ -15,6 +16,7 @@ import { agendar, semana } from '@/routes/agenda';
 
 type Props = {
     ahora: Ahora;
+    cerrados: Cerrados;
     proximas: CitaConDia[];
     fecha: string;
     dias: Dia[];
@@ -88,7 +90,13 @@ function QuienSigue({
     );
 }
 
-export default function AgendaSemana({ ahora, proximas, fecha, dias }: Props) {
+export default function AgendaSemana({
+    ahora,
+    cerrados,
+    proximas,
+    fecha,
+    dias,
+}: Props) {
     const sinConexion = useActualizar(vivas);
     const domingo = dias[6];
     const visibles =
@@ -113,6 +121,8 @@ export default function AgendaSemana({ ahora, proximas, fecha, dias }: Props) {
                 </h1>
                 <IrAFecha
                     fecha={fecha}
+                    hoy={ahora.fecha}
+                    cerrados={cerrados}
                     salto={7}
                     url={(dia) => semana.url({ query: { dia } })}
                 />

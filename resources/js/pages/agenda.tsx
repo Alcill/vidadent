@@ -20,12 +20,15 @@ import type {
     Dia,
     Lista,
 } from '@/lib/agenda';
-import { cierreDe, hora, horasLibres, sumarDias } from '@/lib/agenda';
+import { cierreDe, hora, horasLibres } from '@/lib/agenda';
+import type { Cerrados } from '@/lib/calendario';
+import { sumarDias } from '@/lib/calendario';
 import { mayuscula, partesDelDia } from '@/lib/citas';
 import { agenda } from '@/routes';
 
 type Props = {
     ahora: Ahora;
+    cerrados: Cerrados;
     proximas: CitaConDia[];
     dia: Dia;
     porResolver: Lista;
@@ -59,6 +62,7 @@ function vacio(dia: Dia): string | null {
 
 export default function Agenda({
     ahora,
+    cerrados,
     proximas,
     dia,
     porResolver,
@@ -163,6 +167,8 @@ export default function Agenda({
                 </h1>
                 <IrAFecha
                     fecha={dia.fecha}
+                    hoy={ahora.fecha}
+                    cerrados={cerrados}
                     salto={1}
                     url={(otro) => agenda.url({ query: { dia: otro } })}
                 />

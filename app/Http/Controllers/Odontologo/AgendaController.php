@@ -28,6 +28,7 @@ class AgendaController extends Controller
 
         return Inertia::render('agenda', [
             'ahora' => fn () => $this->agenda->ahora(),
+            'cerrados' => fn () => $this->agenda->cerrados($odontologo),
             'proximas' => fn () => $this->agenda->proximas($odontologo),
             'dia' => fn () => $this->agenda->dia($odontologo, $request->dia()),
             'porResolver' => fn () => $this->agenda->porResolver($odontologo),
@@ -43,6 +44,7 @@ class AgendaController extends Controller
 
         return Inertia::render('agenda-semana', [
             'ahora' => fn () => $this->agenda->ahora(),
+            'cerrados' => fn () => $this->agenda->cerrados($odontologo),
             'proximas' => fn () => $this->agenda->proximas($odontologo),
             'fecha' => $request->dia()->toDateString(),
             'dias' => fn () => $this->agenda->semana($odontologo, $request->dia()),

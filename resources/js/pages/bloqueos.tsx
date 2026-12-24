@@ -2,15 +2,17 @@ import { Form } from '@inertiajs/react';
 import Boton from '@/components/Boton';
 import FormularioBloqueo from '@/components/FormularioBloqueo';
 import MarcoAjustes from '@/layouts/MarcoAjustes';
+import type { Cerrados } from '@/lib/calendario';
 import { cn } from '@/lib/utils';
 import { quitar } from '@/routes/bloqueos';
 
 type Props = {
     bloqueos: { id: number; cuando: string; motivo: string | null }[];
     hoy: string;
+    cerrados: Cerrados;
 };
 
-export default function Bloqueos({ bloqueos, hoy }: Props) {
+export default function Bloqueos({ bloqueos, hoy, cerrados }: Props) {
     return (
         <MarcoAjustes titulo="Bloqueos">
             <div
@@ -20,7 +22,7 @@ export default function Bloqueos({ bloqueos, hoy }: Props) {
                         'content-start xl:grid-cols-2 xl:gap-10',
                 )}
             >
-                <FormularioBloqueo hoy={hoy} />
+                <FormularioBloqueo hoy={hoy} cerrados={cerrados} />
                 {bloqueos.length > 0 && (
                     <ul
                         aria-label="Bloqueos próximos"

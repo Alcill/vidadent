@@ -2,6 +2,7 @@
 
 namespace App\Http\Middleware;
 
+use App\Services\Marca;
 use Illuminate\Http\Request;
 use Inertia\Middleware;
 
@@ -17,6 +18,8 @@ class HandleInertiaRequests extends Middleware
 
     protected $rootView = 'app';
 
+    public function __construct(private Marca $marca) {}
+
     /**
      * @return array<string, mixed>
      */
@@ -28,6 +31,7 @@ class HandleInertiaRequests extends Middleware
         return [
             ...parent::share($request),
             'usuario' => $user ? ['nombre' => $user->name, 'rol' => $user->rol->value] : null,
+            'logo' => $this->marca->logo(),
             'aviso' => array_key_exists($estado, self::AVISOS) ? self::AVISOS[$estado] : $estado,
             'error' => $request->session()->get('error'),
         ];

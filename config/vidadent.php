@@ -27,4 +27,7 @@ return [
 
     'dias_eventos_seguridad' => 180,
 
+    // Logo, fuera de Git
+    'marca' => base_path((string) env('MARCA_CARPETA', 'storage/app/marca')),
+
 ];

@@ -1,16 +1,21 @@
 import { Link, usePage } from '@inertiajs/react';
+import type { CSSProperties } from 'react';
 import { useEffect, useLayoutEffect, useRef } from 'react';
 import mapa from '@/../images/muela-profundidad.webp';
 import { BotonEnlace } from '@/components/Boton';
 import Muela from '@/components/Muela';
 import { animarEscena, seguirEntrada } from '@/lib/escena';
-import { useMovimientoReducido } from '@/lib/movimiento';
+import { cn } from '@/lib/utils';
 import { inicio, login, reservar } from '@/routes';
+import type { Imagen } from '@/types/global';
 
-export default function Escena() {
+type Props = { piezas: Imagen[]; quieto: boolean };
+
+export default function Escena({ piezas, quieto }: Props) {
     const { usuario } = usePage().props;
-    const quieto = useMovimientoReducido();
+    const conLogo = piezas.length > 0;
     const escena = useRef<HTMLElement>(null);
+    const fija = useRef<HTMLDivElement>(null);
     const luz = useRef<HTMLDivElement>(null);
     const palabra = useRef<HTMLHeadingElement>(null);
     const muela = useRef<HTMLDivElement>(null);
@@ -40,6 +45,12 @@ export default function Escena() {
         return animarEscena(
             {
                 escena: escena.current,
+                fija: fija.current,
+                piezas: [
+                    ...(fija.current?.querySelectorAll<HTMLElement>(
+                        '.logo-pieza',
+                    ) ?? []),
+                ],
                 luz: luz.current,
                 palabra: palabra.current,
                 muela: muela.current,
@@ -49,14 +60,26 @@ export default function Escena() {
             },
             mapa,
         );
-    }, [quieto]);
+    }, [quieto, conLogo]);
 
-    return (
-        <section ref={escena} aria-label="Vidadent" className="escena">
+    const dibujo = (
+        <>
             <div ref={luz} aria-hidden className="escena-luz" />
             <h1 ref={palabra} className="palabra escena-palabra">
                 Vidadent
             </h1>
+            {piezas.map(({ url, ancho, alto }) => (
+                <img
+                    key={url}
+                    src={url}
+                    alt=""
+                    width={ancho}
+                    height={alto}
+                    draggable={false}
+                    className="logo-pieza"
+                    style={{ '--forma': ancho / alto } as CSSProperties}
+                />
+            ))}
             <div ref={muela} className="escena-objeto">
                 <div className="entra-muela relative size-full">
                     <div ref={sombra} aria-hidden className="escena-sombra" />
@@ -89,6 +112,22 @@ export default function Escena() {
             >
                 {usuario && usuario.rol !== 'paciente' ? 'Inicio' : 'Mis citas'}
             </Link>
+        </>
+    );
+
+    return (
+        <section
+            ref={escena}
+            aria-label="Vidadent"
+            className={cn('escena', conLogo && 'escena-larga')}
+        >
+            {conLogo ? (
+                <div ref={fija} className="escena-fija">
+                    {dibujo}
+                </div>
+            ) : (
+                dibujo
+            )}
         </section>
     );
 }

@@ -8,6 +8,7 @@ use App\Http\Controllers\Cuentas\GoogleController;
 use App\Http\Controllers\Cuentas\MiCuentaController;
 use App\Http\Controllers\Cuentas\RegistroController;
 use App\Http\Controllers\InicioController;
+use App\Http\Controllers\MarcaController;
 use App\Http\Controllers\MisCitasController;
 use App\Http\Controllers\Odontologo\AgendaController;
 use App\Http\Controllers\Odontologo\AgendarController;
@@ -22,6 +23,7 @@ use App\Http\Controllers\Reserva\ReservarController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', PortadaController::class)->name('portada');
+Route::get('marca/{archivo}', MarcaController::class)->withoutMiddleware('web')->name('marca');
 
 Route::middleware('listo-para-reservar')->group(function () {
     Route::get('reservar', [ReservarController::class, 'show'])->name('reservar');

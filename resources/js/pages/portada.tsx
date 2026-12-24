@@ -1,11 +1,14 @@
-import { Head, Link } from '@inertiajs/react';
+import { Head, Link, usePage } from '@inertiajs/react';
 import { BotonWhatsapp } from '@/components/Boton';
 import Escena from '@/components/portada/Escena';
 import type { Servicio } from '@/lib/citas';
+import { useMovimientoReducido } from '@/lib/movimiento';
 import { cn } from '@/lib/utils';
 import { reservar } from '@/routes';
+import type { Imagen } from '@/types/global';
 
 type Props = {
+    capas: Imagen[];
     horario: { dias: string; horas: string[] }[];
     servicios: Servicio[];
     whatsapp: string | null;
@@ -13,12 +16,34 @@ type Props = {
 
 const MUCHOS = 6;
 
-export default function Portada({ horario, servicios, whatsapp }: Props) {
+export default function Portada({
+    capas,
+    horario,
+    servicios,
+    whatsapp,
+}: Props) {
+    const { logo } = usePage().props;
+    const quieto = useMovimientoReducido();
+    const piezas = logo ? (capas.length > 0 ? capas : [logo]) : [];
+
     return (
         <>
             <Head title="Consultorio dental" />
             <main>
-                <Escena />
+                <Escena
+                    key={String(quieto)}
+                    piezas={quieto ? [] : piezas}
+                    quieto={quieto}
+                />
+                {quieto && logo && (
+                    <img
+                        src={logo.url}
+                        alt=""
+                        width={logo.ancho}
+                        height={logo.alto}
+                        className="logo-quieto"
+                    />
+                )}
                 <div className="relative mx-auto grid max-w-[94rem] grid-cols-[minmax(0,1fr)] gap-12 px-4 pt-12 pb-[max(4rem,env(safe-area-inset-bottom))] sm:px-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-16 lg:px-11 lg:pt-18 lg:pb-24">
                     <ul aria-label="Servicios">
                         {servicios.map(({ id, nombre }) => (

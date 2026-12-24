@@ -9,6 +9,7 @@ use App\Http\Requests\Odontologo\BloqueoRequest;
 use App\Http\Resources\ChoqueResource;
 use App\Models\Bloqueo;
 use App\Models\User;
+use App\Services\Agenda;
 use App\Support\Fecha;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Http\RedirectResponse;
@@ -18,7 +19,7 @@ use Inertia\Response;
 
 class BloqueoController extends Controller
 {
-    public function index(#[CurrentUser] User $user): Response
+    public function index(#[CurrentUser] User $user, Agenda $agenda): Response
     {
         $odontologo = $user->odontologo ?? abort(403);
         Gate::authorize('gestionarHorario', $odontologo);
@@ -30,6 +31,7 @@ class BloqueoController extends Controller
                 'motivo' => $bloqueo->motivo,
             ]),
             'hoy' => Fecha::hoy()->toDateString(),
+            'cerrados' => $agenda->cerrados($odontologo),
             'choque' => session('choque'),
         ]);
     }
