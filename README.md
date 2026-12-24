@@ -86,6 +86,28 @@ Cada celular puede tener 2 citas por venir.
 
 El teléfono, el WhatsApp y la dirección del consultorio se cargan en `.env`, en `CONSULTORIO_TELEFONO`, `CONSULTORIO_WHATSAPP` y `CONSULTORIO_DIRECCION`. El WhatsApp lleva el código de país. Lo que quede vacío no se muestra.
 
+## Logo
+
+Es opcional. Sin logo se ve la palabra Vidadent. El archivo se guarda en `storage/app/marca/`, fuera de Git.
+
+Sirve un SVG o un PNG con fondo transparente, de hasta 2 MB. Cambia `/ruta/del/logo` por la carpeta donde está.
+
+```sh
+docker compose run --rm --no-deps -v /ruta/del/logo:/logo:ro app php artisan vidadent:logo /logo/logo.svg
+```
+
+Para que en la portada llegue por partes, agrega hasta 4 capas, de atrás hacia adelante y con el mismo tamaño de lienzo. La primera llega desde arriba, la segunda desde abajo a la izquierda, la tercera desde la derecha y la última sube al final.
+
+```sh
+docker compose run --rm --no-deps -v /ruta/del/logo:/logo:ro app php artisan vidadent:logo /logo/logo.svg --capa=/logo/capa-1.svg --capa=/logo/capa-2.svg
+```
+
+Para sacarlo.
+
+```sh
+docker compose exec app php artisan vidadent:logo --quitar
+```
+
 ## Agenda
 
 El odontólogo ve su día en `/agenda` y su semana en `/agenda/semana`. Ahí agenda, mueve, cancela y marca la asistencia. La agenda se actualiza sola cada 30 segundos.

@@ -8,6 +8,7 @@ export const ambiente = {
     CONSULTORIO_TELEFONO: '',
     CONSULTORIO_WHATSAPP: '',
     CONSULTORIO_DIRECCION: '',
+    MARCA_CARPETA: 'storage/framework/testing/marca-recorridos',
     DB_DATABASE: 'vidadent_recorridos',
     REDIS_DB: '12',
     REDIS_CACHE_DB: '13',

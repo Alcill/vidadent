@@ -21,6 +21,7 @@
         <env name="CONSULTORIO_TELEFONO" value="" force="true"/>
         <env name="CONSULTORIO_WHATSAPP" value="" force="true"/>
         <env name="CONSULTORIO_DIRECCION" value="" force="true"/>
+        <env name="MARCA_CARPETA" value="storage/framework/testing/marca" force="true"/>
         <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
         <env name="BCRYPT_ROUNDS" value="4"/>
