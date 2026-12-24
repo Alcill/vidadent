@@ -4,11 +4,11 @@
 <title>{{ config('app.name') }}</title>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<meta name="color-scheme" content="light dark">
-<meta name="supported-color-schemes" content="light dark">
+<meta name="color-scheme" content="dark">
+<meta name="supported-color-schemes" content="dark">
 <style>
 :root {
-color-scheme: light dark;
+color-scheme: dark;
 }
 
 @media (max-width: 600px) {
@@ -30,47 +30,6 @@ display: block !important;
 
 .action table {
 width: 100% !important;
-}
-}
-
-@media (prefers-color-scheme: dark) {
-body,
-.wrapper {
-background-color: #081a20 !important;
-}
-
-.inner-body {
-background-color: #0e2a33 !important;
-}
-
-.header {
-background-color: #1d404c !important;
-}
-
-.inner-body h1,
-.inner-body p,
-.inner-body strong,
-.inner-body span,
-.inner-body .servicio,
-.inner-body .dia,
-.inner-body .numero,
-.inner-body .hora,
-.inner-body .codigo {
-color: #ffffff !important;
-}
-
-.subcopy,
-.subcopy p,
-.footer p {
-color: #b4c8cf !important;
-}
-
-.subcopy a {
-color: #b4c8cf !important;
-}
-
-.subcopy {
-border-color: #46606a !important;
 }
 }
 </style>

@@ -2,16 +2,15 @@ body,
 body *:not(html):not(style):not(br):not(tr):not(code) {
     box-sizing: border-box;
     font-family:
-        'Hanken Grotesk', 'Instrument Sans', 'Helvetica Neue', Helvetica, Arial,
-        sans-serif;
+        'Hanken Grotesk', 'Helvetica Neue', Helvetica, Arial, sans-serif;
 }
 
 body {
     margin: 0;
     padding: 0;
     width: 100%;
-    background-color: #eef2f3;
-    color: #0e2a33;
+    background-color: #061318;
+    color: #ffffff;
     -webkit-text-size-adjust: 100%;
 }
 
@@ -19,7 +18,7 @@ body {
     margin: 0;
     padding: 0;
     width: 100%;
-    background-color: #eef2f3;
+    background-color: #061318;
 }
 
 .content {
@@ -31,21 +30,21 @@ body {
 
 .header {
     padding: 28px 48px;
-    background-color: #0e2a33;
+    background-color: #061318;
     text-align: left;
 }
 
 .header a {
     color: #ffffff;
-    font-size: 26px;
-    font-weight: 900;
+    font-size: 22px;
+    font-weight: 600;
     line-height: 1;
     text-decoration: none;
-    text-transform: uppercase;
 }
 
 .inner-body {
-    background-color: #ffffff;
+    border-radius: 28px;
+    background-color: #0f2c36;
 }
 
 .content-cell {
@@ -55,36 +54,24 @@ body {
 
 h1 {
     margin: 0 0 20px;
-    color: #0e2a33;
-    font-size: 34px;
-    font-weight: 900;
-    letter-spacing: -0.02em;
+    color: #ffffff;
+    font-size: 38px;
+    font-weight: 600;
+    letter-spacing: -0.04em;
     line-height: 1.08;
 }
 
 p {
     margin: 0 0 16px;
-    color: #0e2a33;
+    color: #ffffff;
     font-size: 17px;
     line-height: 1.5;
-}
-
-.codigo {
-    margin: 24px 0;
-    color: #0e2a33;
-    font-size: 56px;
-    font-weight: 900;
-    letter-spacing: 0.06em;
-    line-height: 1;
-    white-space: nowrap;
-    -webkit-user-select: all;
-    user-select: all;
 }
 
 .servicio {
     margin: 0;
     font-size: 24px;
-    font-weight: 900;
+    font-weight: 600;
     line-height: 1.15;
 }
 
@@ -94,16 +81,16 @@ p {
 
 .numero {
     padding: 0 18px 0 0;
-    color: #0e2a33;
-    font-size: 104px;
-    font-weight: 900;
+    color: #ffffff;
+    font-size: 112px;
+    font-weight: 300;
     letter-spacing: -0.04em;
     line-height: 0.85;
     vertical-align: bottom;
 }
 
 .dia {
-    color: #0e2a33;
+    color: #ffffff;
     font-size: 19px;
     line-height: 1.25;
     vertical-align: bottom;
@@ -112,9 +99,9 @@ p {
 .hora {
     display: block;
     margin-top: 6px;
-    color: #0e2a33;
-    font-size: 44px;
-    font-weight: 900;
+    color: #ffffff;
+    font-size: 52px;
+    font-weight: 300;
     letter-spacing: -0.03em;
     line-height: 1;
 }
@@ -127,8 +114,8 @@ p {
 .button {
     display: inline-block;
     padding: 17px 28px;
-    border-radius: 8px;
-    background-color: #2b4bf2;
+    border-radius: 18px;
+    background-color: #3a5bff;
     color: #ffffff;
     font-size: 18px;
     font-weight: 700;
@@ -140,18 +127,18 @@ p {
 .subcopy {
     margin-top: 32px;
     padding-top: 20px;
-    border-top: 1px solid #c9d4d8;
-    color: #46606a;
+    border-top: 1px solid #2f4d58;
+    color: #b4ccd4;
 }
 
 .subcopy p {
     margin: 0;
-    color: #46606a;
-    font-size: 14px;
+    color: #b4ccd4;
+    font-size: 16px;
 }
 
 .subcopy a {
-    color: #46606a;
+    color: #b4ccd4;
 }
 
 .footer {
@@ -161,8 +148,8 @@ p {
 
 .footer p {
     margin: 0;
-    color: #46606a;
-    font-size: 14px;
+    color: #b4ccd4;
+    font-size: 16px;
 }
 
 .break-all {

@@ -15,9 +15,6 @@
 {{ $line }}
 
 @endforeach
-Saludos,<br>
-{{ config('app.name') }}
-
 @isset($actionText)
 <x-slot:subcopy>
 @include('correos.copia-enlace', ['texto' => $actionText, 'enlace' => $actionUrl])
