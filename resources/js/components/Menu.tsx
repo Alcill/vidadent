@@ -1,6 +1,5 @@
 import { Link, usePage } from '@inertiajs/react';
 import { BotonEnlace } from '@/components/Boton';
-import { cn } from '@/lib/utils';
 import {
     agenda,
     bloqueos,
@@ -50,10 +49,7 @@ const acciones: Partial<Record<Usuario['rol'], string>> = {
 const opcionDelMenu =
     'flex min-h-14 items-center justify-center rounded-full px-1.5 text-[1.0625rem] font-medium whitespace-nowrap text-suave transition-colors duration-150 hover:text-blanco aria-[current]:bg-[rgb(255_255_255/0.18)] aria-[current]:font-semibold aria-[current]:text-blanco lg:min-h-12 lg:px-6.5 lg:text-lg';
 
-/**
- * La acción puede ir en otra parte.
- */
-export default function Menu({ accionEnPanel = false }) {
+export default function Menu() {
     const { props, url } = usePage<{ soloDobleFactor?: boolean }>();
     const ruta = url.split('?')[0];
     const rol = props.soloDobleFactor ? undefined : props.usuario?.rol;
@@ -87,10 +83,7 @@ export default function Menu({ accionEnPanel = false }) {
             {accion && ruta !== accion && (
                 <BotonEnlace
                     href={accion}
-                    className={cn(
-                        'px-3.5 text-[1.0625rem] whitespace-nowrap lg:px-7.5 lg:text-xl',
-                        accionEnPanel && 'lg:hidden',
-                    )}
+                    className="agendar-cita px-3.5 text-[1.0625rem] whitespace-nowrap lg:px-7.5 lg:text-xl"
                 >
                     Agendar cita
                 </BotonEnlace>

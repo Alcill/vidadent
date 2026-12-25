@@ -12,7 +12,7 @@ export default function OlvideContrasena() {
             titulo="Contraseña nueva"
             pie={<Enlace href={login()}>Volver</Enlace>}
         >
-            <Form noValidate {...email.form()} className="alto formulario">
+            <Form noValidate {...email.form()} className="acceso-formulario">
                 {({ errors, processing }) => (
                     <>
                         <Campo
@@ -23,7 +23,7 @@ export default function OlvideContrasena() {
                             required
                             error={errors.email}
                         />
-                        <Boton tamano="alto" procesando={processing}>
+                        <Boton procesando={processing}>
                             Enviarme un enlace
                         </Boton>
                     </>

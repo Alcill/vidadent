@@ -1,15 +1,20 @@
 import type { Dia, Tramo } from '@/lib/agenda';
 import { rangoDe } from '@/lib/agenda';
 
+export type Lugar = { desde: number; largo: number };
+
 export type Escala = {
     rango: Tramo;
-    activos: number;
-    saltos: number;
-    lugar: (tramo: Tramo) => { top: string; height: string };
+    total: number;
+    horas: number[];
+    lugar: (tramo: Tramo) => Lugar;
 };
 
+const DESCANSO = 60;
+const CORTE = 24;
+
 /**
- * Junta las horas que nadie atiende.
+ * El descanso se dibuja corto.
  */
 export function escalaDe(dias: Dia[]): Escala | null {
     const rango = rangoDe(dias);
@@ -25,40 +30,43 @@ export function escalaDe(dias: Dia[]): Escala | null {
     let fin = rango.inicio;
 
     for (const tramo of usados) {
-        if (tramo.inicio - fin >= 60) {
+        if (tramo.inicio - fin >= DESCANSO) {
             descansos.push({ inicio: fin, fin: tramo.inicio });
         }
 
         fin = Math.max(fin, tramo.fin);
     }
 
-    const medir = (minuto: number): [number, number] => {
-        let activos = minuto - rango.inicio;
-        let saltos = 0;
+    const medir = (minuto: number): number =>
+        descansos.reduce((suma, { inicio, fin: hasta }) => {
+            const dentro = Math.min(
+                Math.max(minuto - inicio, 0),
+                hasta - inicio,
+            );
 
-        for (const { inicio, fin } of descansos) {
-            const dentro = Math.min(Math.max(minuto - inicio, 0), fin - inicio);
-            activos -= dentro;
-            saltos += dentro / (fin - inicio);
-        }
+            return suma - dentro + (dentro * CORTE) / (hasta - inicio);
+        }, minuto - rango.inicio);
 
-        return [activos, saltos];
-    };
-
-    const [activos, saltos] = medir(rango.fin);
+    const total = medir(rango.fin);
+    const enPorciento = (minuto: number) => (medir(minuto) * 100) / total;
+    const atiende = (minuto: number) =>
+        usados.some((t) => t.inicio <= minuto && minuto < t.fin);
+    const enteras = Array.from({ length: 24 }, (_, i) => i * 60);
+    const arranques = usados
+        .map(({ inicio }) => inicio)
+        .filter((minuto) =>
+            [rango.inicio, ...descansos.map((d) => d.fin)].includes(minuto),
+        );
 
     return {
         rango,
-        activos,
-        saltos,
-        lugar: ({ inicio, fin }) => {
-            const [arriba, antes] = medir(inicio);
-            const [abajo, despues] = medir(fin);
-
-            return {
-                top: `calc(var(--minuto) * ${arriba} + var(--salto) * ${antes})`,
-                height: `calc(var(--minuto) * ${abajo - arriba} + var(--salto) * ${despues - antes})`,
-            };
-        },
+        total,
+        horas: [
+            ...new Set([...enteras.filter(atiende), ...arranques]),
+        ].toSorted((a, b) => a - b),
+        lugar: ({ inicio, fin: hasta }) => ({
+            desde: enPorciento(inicio),
+            largo: enPorciento(hasta) - enPorciento(inicio),
+        }),
     };
 }

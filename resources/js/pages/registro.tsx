@@ -20,7 +20,7 @@ export default function Registro({ conGoogle }: { conGoogle: boolean }) {
                 noValidate
                 {...guardar.form()}
                 resetOnError={['password', 'password_confirmation']}
-                className="formulario lg:grid-cols-2"
+                className="acceso-formulario acceso-doble"
             >
                 {({ errors, processing }) => (
                     <>
@@ -71,7 +71,6 @@ export default function Registro({ conGoogle }: { conGoogle: boolean }) {
                             />
                         </div>
                         <Boton
-                            tamano="alto"
                             procesando={processing}
                             className="lg:col-span-2"
                         >

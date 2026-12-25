@@ -7,10 +7,17 @@ import { duracion, mayuscula, telefonoLegible } from '@/lib/citas';
 import { marcarCita } from '@/lib/marcar';
 import { cancelar, elegir } from '@/routes/agenda/citas';
 
-type Props = { cita: CitaAbierta; avisar: Avisar | null; ahora: Ahora };
+type Props = {
+    cita: CitaAbierta;
+    avisar: Avisar | null;
+    ahora: Ahora;
+    sigue: boolean;
+    porResolver: boolean;
+};
 
-const boton =
-    'min-h-15 lg:min-h-[clamp(3.5rem,8dvh,4.5rem)] lg:text-[1.375rem]';
+const MARCAS = ['atendida', 'no_asistio'] as const;
+const LARGO = 34;
+const MUY_LARGO = 54;
 
 function cuando(cita: CitaAbierta, sigue: boolean, ahora: Ahora): string {
     if (cita.dia !== ahora.fecha) {
@@ -41,20 +48,15 @@ function Cancelar({ id, onVolver }: { id: number; onVolver: () => void }) {
     }, []);
 
     return (
-        <div>
-            <p
-                ref={pregunta}
-                tabIndex={-1}
-                className="mb-3 text-2xl font-medium"
-            >
+        <>
+            <p ref={pregunta} tabIndex={-1} className="elegida-aviso">
                 ¿Cancelar esta cita?
             </p>
-            <div className="grid grid-cols-2 gap-3">
+            <div className="elegida-botones">
                 <Boton
                     type="button"
                     variante="blanco"
                     procesando={procesando}
-                    className={boton}
                     onClick={() =>
                         router.post(
                             cancelar.url(id),
@@ -71,29 +73,58 @@ function Cancelar({ id, onVolver }: { id: number; onVolver: () => void }) {
                 >
                     Sí, cancelar
                 </Boton>
-                <Boton
-                    type="button"
-                    variante="velo"
-                    className={boton}
-                    onClick={onVolver}
-                >
+                <Boton type="button" variante="velo" onClick={onVolver}>
                     No
                 </Boton>
             </div>
-        </div>
+        </>
     );
 }
 
-function Aviso({ avisar }: { avisar: Avisar }) {
+function textoDelAviso({ cambio, correo, tieneCorreo }: Avisar): string {
+    const queda = correo
+        ? 'Le avisamos por correo.'
+        : tieneCorreo
+          ? 'El correo no salió, avísale por WhatsApp.'
+          : 'Avísale por WhatsApp.';
+
+    return `${cambio === 'movida' ? 'Cita movida.' : 'Cita cancelada.'} ${queda}`;
+}
+
+function Detalle({ cita }: { cita: CitaAbierta }) {
     return (
-        <p role="status" className="text-lg font-medium lg:text-xl">
-            {avisar.cambio === 'movida' ? 'Cita movida.' : 'Cita cancelada.'}{' '}
-            {avisar.correo
-                ? 'Le avisamos por correo.'
-                : avisar.tieneCorreo
-                  ? 'El correo no salió, avísale por WhatsApp.'
-                  : 'Avísale por WhatsApp.'}
-        </p>
+        <div className="elegida-detalle">
+            <div>
+                <p className="tabular-nums">
+                    <a
+                        href={`tel:${cita.telefono}`}
+                        className="enlace text-2xl font-medium"
+                    >
+                        {telefonoLegible(cita.telefono)}
+                    </a>
+                    <span className="block text-suave">
+                        {duracion(cita.fin - cita.inicio)}, hasta las{' '}
+                        {hora(cita.fin)}. La agendó{' '}
+                        {cita.reservadaPor.toLowerCase()}.
+                    </span>
+                </p>
+                {cita.historial.length > 0 && (
+                    <ol
+                        aria-label="Historial"
+                        className="mt-3 grid gap-2 border-t border-linea pt-3"
+                    >
+                        {cita.historial.map(({ id, frase, cuando }) => (
+                            <li key={id}>
+                                {frase}{' '}
+                                <span className="text-suave tabular-nums">
+                                    {cuando}
+                                </span>
+                            </li>
+                        ))}
+                    </ol>
+                )}
+            </div>
+        </div>
     );
 }
 
@@ -103,144 +134,41 @@ export default function Elegida({
     porResolver,
     avisar,
     ahora,
-}: Props & { sigue: boolean; porResolver: boolean }) {
+}: Props) {
     const { errors } = usePage().props;
     const [paso, setPaso] = useState<'ver' | 'cancelar' | 'corregir'>('ver');
+    const [abierto, setAbierto] = useState(false);
     const volver = () => setPaso('ver');
     const error = errors.cancelar ?? errors.marcar;
     const marcada = cita.estado === 'atendida' || cita.estado === 'no_asistio';
+    const cerrada =
+        (marcada && paso !== 'corregir') ||
+        (cita.estado === 'cancelada' && !avisar);
     const avisoPendiente = avisar && !avisar.correo;
 
     return (
-        <section aria-label="Cita elegida" className="flex flex-col">
-            <p className="text-lg text-suave lg:text-[1.3125rem]">
-                {cuando(cita, sigue, ahora)}
-            </p>
-            <p className="cifra hora-actual my-3 -ml-[0.04em] lg:my-[min(1.5rem,2.4dvh)]">
-                {hora(cita.inicio)}
-            </p>
+        <section
+            aria-label="Cita elegida"
+            className="elegida"
+            data-abierta={abierto || undefined}
+        >
+            <p className="elegida-cuando">{cuando(cita, sigue, ahora)}</p>
+            <p className="cifra elegida-hora">{hora(cita.inicio)}</p>
             <h2
                 aria-live="polite"
-                className="text-[2.375rem] leading-[1.05] font-medium tracking-[-0.035em] break-words lg:text-[min(3.625rem,4vw)]"
+                className="elegida-nombre"
+                data-largo={
+                    cita.paciente.length > MUY_LARGO
+                        ? 'mucho'
+                        : cita.paciente.length > LARGO
+                          ? 'si'
+                          : undefined
+                }
             >
                 {cita.paciente}
             </h2>
-            <p className="mt-1 text-xl text-suave lg:mt-2 lg:text-[1.75rem]">
+            <p className="elegida-servicio">
                 {cita.servicio}
-            </p>
-            {porResolver && (
-                <p className="mt-2 text-lg font-semibold text-alerta lg:text-xl">
-                    Quedó en una hora cerrada
-                </p>
-            )}
-            <div className="mt-5 grid gap-3 lg:mt-[min(2rem,3.4dvh)] lg:max-w-[33.75rem]">
-                {avisar && <Aviso avisar={avisar} />}
-                {error && (
-                    <p role="alert" className="text-lg text-error">
-                        {error}
-                    </p>
-                )}
-                {(marcada && paso !== 'corregir') ||
-                (cita.estado === 'cancelada' && !avisar) ? (
-                    <div className="flex min-h-15 items-center justify-between gap-4">
-                        <p className="text-2xl font-medium">
-                            {estados[cita.estado]}
-                        </p>
-                        {cita.sePuedeMarcar && (
-                            <Boton
-                                type="button"
-                                variante="velo"
-                                onClick={() => setPaso('corregir')}
-                            >
-                                Corregir
-                            </Boton>
-                        )}
-                    </div>
-                ) : (
-                    cita.sePuedeMarcar && (
-                        <div
-                            role="group"
-                            aria-label="Asistencia"
-                            className="grid grid-cols-2 gap-3"
-                        >
-                            {(['atendida', 'no_asistio'] as const).map(
-                                (estado) => (
-                                    <Boton
-                                        key={estado}
-                                        type="button"
-                                        variante={
-                                            estado === 'atendida'
-                                                ? 'blanco'
-                                                : 'velo'
-                                        }
-                                        className={boton}
-                                        onClick={() => {
-                                            volver();
-
-                                            if (cita.estado !== estado) {
-                                                marcarCita(cita.id, estado);
-                                            }
-                                        }}
-                                    >
-                                        {estados[estado]}
-                                    </Boton>
-                                ),
-                            )}
-                        </div>
-                    )
-                )}
-                {paso === 'cancelar' && cita.sePuedeCambiar ? (
-                    <Cancelar id={cita.id} onVolver={volver} />
-                ) : (
-                    <>
-                        <BotonWhatsapp
-                            href={
-                                avisoPendiente ? avisar.whatsapp : cita.whatsapp
-                            }
-                            variante={avisoPendiente ? 'azul' : 'velo'}
-                            className={boton}
-                        />
-                        {cita.sePuedeCambiar && (
-                            <BotonEnlace
-                                href={elegir(cita.id)}
-                                variante="velo"
-                                className={boton}
-                            >
-                                Mover
-                            </BotonEnlace>
-                        )}
-                        <Mas
-                            cita={cita}
-                            onCancelar={() => setPaso('cancelar')}
-                        />
-                    </>
-                )}
-            </div>
-        </section>
-    );
-}
-
-function Mas({
-    cita,
-    onCancelar,
-}: {
-    cita: CitaAbierta;
-    onCancelar: () => void;
-}) {
-    const [abierto, setAbierto] = useState(false);
-
-    return (
-        <>
-            <div className="flex flex-wrap justify-center gap-x-8">
-                {cita.sePuedeCambiar && (
-                    <button
-                        type="button"
-                        className="enlace"
-                        onClick={onCancelar}
-                    >
-                        Cancelar
-                    </button>
-                )}
                 <button
                     type="button"
                     className="enlace"
@@ -249,36 +177,97 @@ function Mas({
                 >
                     {abierto ? 'Menos' : 'Más'}
                 </button>
-            </div>
-            {abierto && (
-                <div className="grid gap-3 border-t border-linea pt-2">
-                    <p className="tabular-nums">
-                        <a
-                            href={`tel:${cita.telefono}`}
-                            className="enlace text-2xl font-medium"
-                        >
-                            {telefonoLegible(cita.telefono)}
-                        </a>
-                        <span className="block text-suave">
-                            {duracion(cita.fin - cita.inicio)}, hasta las{' '}
-                            {hora(cita.fin)}. La agendó{' '}
-                            {cita.reservadaPor.toLowerCase()}.
-                        </span>
-                    </p>
-                    {cita.historial.length > 0 && (
-                        <ol aria-label="Historial" className="grid gap-3">
-                            {cita.historial.map(({ id, frase, cuando }) => (
-                                <li key={id}>
-                                    {frase}
-                                    <span className="block text-suave tabular-nums">
-                                        {cuando}
-                                    </span>
-                                </li>
-                            ))}
-                        </ol>
-                    )}
-                </div>
+            </p>
+            {porResolver && (
+                <p className="font-semibold text-alerta">
+                    Quedó en una hora cerrada
+                </p>
             )}
-        </>
+            {abierto && <Detalle cita={cita} />}
+            <div className="elegida-pie">
+                {avisar && (
+                    <p role="status" className="elegida-aviso">
+                        {textoDelAviso(avisar)}
+                    </p>
+                )}
+                {error && (
+                    <p role="alert" className="elegida-aviso text-error">
+                        {error}
+                    </p>
+                )}
+                {paso === 'cancelar' && cita.sePuedeCambiar ? (
+                    <Cancelar id={cita.id} onVolver={volver} />
+                ) : (
+                    <div className="elegida-botones">
+                        {cerrada ? (
+                            <div className="elegida-estado">
+                                <p>{estados[cita.estado]}</p>
+                                {cita.sePuedeMarcar && (
+                                    <button
+                                        type="button"
+                                        className="enlace"
+                                        onClick={() => setPaso('corregir')}
+                                    >
+                                        Corregir
+                                    </button>
+                                )}
+                            </div>
+                        ) : (
+                            cita.sePuedeMarcar && (
+                                <div
+                                    role="group"
+                                    aria-label="Asistencia"
+                                    className="contents"
+                                >
+                                    {MARCAS.map((estado) => (
+                                        <Boton
+                                            key={estado}
+                                            type="button"
+                                            variante={
+                                                estado === 'atendida'
+                                                    ? 'blanco'
+                                                    : 'velo'
+                                            }
+                                            onClick={() => {
+                                                volver();
+
+                                                if (cita.estado !== estado) {
+                                                    marcarCita(cita.id, estado);
+                                                }
+                                            }}
+                                        >
+                                            {estados[estado]}
+                                        </Boton>
+                                    ))}
+                                </div>
+                            )
+                        )}
+                        {cita.sePuedeCambiar && (
+                            <>
+                                <BotonEnlace
+                                    href={elegir(cita.id)}
+                                    variante="velo"
+                                >
+                                    Mover
+                                </BotonEnlace>
+                                <Boton
+                                    type="button"
+                                    variante="velo"
+                                    onClick={() => setPaso('cancelar')}
+                                >
+                                    Cancelar
+                                </Boton>
+                            </>
+                        )}
+                        <BotonWhatsapp
+                            href={
+                                avisoPendiente ? avisar.whatsapp : cita.whatsapp
+                            }
+                            variante={avisoPendiente ? 'azul' : 'velo'}
+                        />
+                    </div>
+                )}
+            </div>
+        </section>
     );
 }

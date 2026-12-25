@@ -15,7 +15,7 @@ export default function CambiarContrasena({ email, token }: Props) {
                 {...update.form()}
                 transform={(datos) => ({ ...datos, token })}
                 resetOnError={['password', 'password_confirmation']}
-                className="formulario"
+                className="acceso-formulario"
             >
                 {({ errors, processing }) => (
                     <>
@@ -43,9 +43,7 @@ export default function CambiarContrasena({ email, token }: Props) {
                             required
                             error={errors.password_confirmation}
                         />
-                        <Boton tamano="alto" procesando={processing}>
-                            Guardar
-                        </Boton>
+                        <Boton procesando={processing}>Guardar</Boton>
                     </>
                 )}
             </Form>

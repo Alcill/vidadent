@@ -1,16 +1,15 @@
-import { router, usePage } from '@inertiajs/react';
+import { Head, router, usePage } from '@inertiajs/react';
+import type { ReactNode } from 'react';
 import { useState } from 'react';
-import Boton from '@/components/Boton';
-import Titulo from '@/components/Titulo';
-import MarcoPanel from '@/layouts/MarcoPanel';
+import Escritorio from '@/layouts/Escritorio';
 import { useCuenta } from '@/lib/cuenta';
-import { cn } from '@/lib/utils';
 import { reenviar } from '@/routes/sistema';
 
 type Aviso = {
     id: number;
     estado: 'pendiente' | 'enviado' | 'fallido';
-    cuando: string;
+    dia: string;
+    hora: string;
     error: string | null;
     detenido: boolean;
 };
@@ -22,55 +21,113 @@ type Props = {
     espera: number;
 };
 
-const detenidos = 'No salió. Revisa que la cola de envío esté prendida.';
+type Tono = 'bien' | 'mal' | 'espera';
 
-function Resultado({
-    tono = 'bien',
+function Cuadro({
+    titulo,
+    hora,
+    tono,
+    estado,
     children,
 }: {
-    tono?: 'bien' | 'mal';
-    children: string;
+    titulo: string;
+    hora?: string;
+    tono?: Tono;
+    estado: string;
+    children?: ReactNode;
 }) {
     return (
-        <p
-            className={cn(
-                'text-2xl leading-snug font-medium lg:text-3xl',
-                tono === 'mal' && 'text-error',
-            )}
-        >
-            {children}
-        </p>
+        <section aria-label={titulo} className="vidrio cuadro">
+            <h2>{titulo}</h2>
+            {hora && <p className="cifra cuadro-hora">{hora}</p>}
+            <p className="cuadro-estado" data-tono={tono}>
+                {estado}
+            </p>
+            {children && <p className="mt-2 text-error">{children}</p>}
+        </section>
     );
 }
 
-function UltimoReenvio({ aviso }: { aviso: Aviso }) {
-    if (aviso.estado === 'enviado') {
-        return <Resultado>{`Enviada ${aviso.cuando}.`}</Resultado>;
+function Lista({ aviso }: { aviso: Aviso | null }) {
+    const titulo = 'Lista de la mañana';
+
+    if (!aviso) {
+        return <Cuadro titulo={titulo} estado="Todavía no salió ninguna" />;
+    }
+
+    const { dia, hora, estado, error, detenido } = aviso;
+
+    if (estado === 'enviado') {
+        return (
+            <Cuadro
+                titulo={titulo}
+                hora={hora}
+                tono="bien"
+                estado={`Salió ${dia}`}
+            />
+        );
+    }
+
+    if (estado === 'fallido') {
+        return (
+            <Cuadro
+                titulo={titulo}
+                hora={hora}
+                tono="mal"
+                estado={`Falló ${dia}`}
+            >
+                {error}
+            </Cuadro>
+        );
+    }
+
+    return detenido ? (
+        <Cuadro titulo={titulo} hora={hora} tono="mal" estado="No salió">
+            Revisa que la cola de envío esté prendida.
+        </Cuadro>
+    ) : (
+        <Cuadro titulo={titulo} tono="espera" estado="Está saliendo" />
+    );
+}
+
+function Reenvio({ aviso, corte }: { aviso: Aviso | null; corte: boolean }) {
+    const titulo = 'Último reenvío';
+
+    if (corte) {
+        return (
+            <Cuadro titulo={titulo} tono="mal" estado="Se cortó la conexión">
+                Recarga la página para ver si salió.
+            </Cuadro>
+        );
+    }
+
+    if (!aviso) {
+        return <Cuadro titulo={titulo} estado="Ninguno todavía" />;
+    }
+
+    const { dia, hora, estado, error } = aviso;
+
+    if (estado === 'enviado') {
+        return (
+            <Cuadro
+                titulo={titulo}
+                hora={hora}
+                tono="bien"
+                estado={`Enviada ${dia}`}
+            />
+        );
     }
 
     return (
-        <Resultado tono="mal">
-            {aviso.estado === 'fallido'
-                ? `Falló ${aviso.cuando}. ${aviso.error ?? ''}`
-                : 'El último envío no terminó. Inténtalo otra vez.'}
-        </Resultado>
+        <Cuadro
+            titulo={titulo}
+            hora={hora}
+            tono="mal"
+            estado={estado === 'fallido' ? `Falló ${dia}` : 'No terminó'}
+        >
+            {estado === 'fallido' ? error : 'Inténtalo otra vez.'}
+        </Cuadro>
     );
-}
-
-function textoDeLista(aviso: Aviso | null): string {
-    if (!aviso) {
-        return 'Todavía no salió ninguna.';
-    }
-
-    if (aviso.estado === 'enviado') {
-        return `Salió ${aviso.cuando}.`;
-    }
-
-    if (aviso.estado === 'fallido') {
-        return `Falló ${aviso.cuando}. ${aviso.error ?? ''}`;
-    }
-
-    return aviso.detenido ? detenidos : 'Está saliendo.';
 }
 
 export default function Sistema({ destino, reenvio, lista, espera }: Props) {
@@ -78,7 +135,22 @@ export default function Sistema({ destino, reenvio, lista, espera }: Props) {
     const [enviando, setEnviando] = useState(false);
     const [corte, setCorte] = useState(false);
     const faltan = useCuenta(espera, reenvio?.id);
-    const malaLista = lista?.estado === 'fallido' || (lista?.detenido ?? false);
+    const quieto = enviando || faltan > 0 || !destino;
+
+    const accion = enviando
+        ? 'Enviando'
+        : faltan > 0 && reenvio
+          ? reenvio.estado === 'enviado'
+              ? 'Enviada'
+              : 'No salió'
+          : 'Reenviar la lista de hoy';
+    const detalle = !destino
+        ? 'Falta la cuenta del odontólogo.'
+        : errors.lista
+          ? errors.lista
+          : faltan > 0 && !enviando
+            ? `Puedes repetir en ${faltan} s`
+            : destino;
 
     const enviar = () => {
         setCorte(false);
@@ -99,68 +171,26 @@ export default function Sistema({ destino, reenvio, lista, espera }: Props) {
     };
 
     return (
-        <MarcoPanel lado={<Titulo>Sistema</Titulo>}>
-            <div className="grid flex-1 content-between gap-10">
-                <section className="grid gap-5">
-                    {destino ? (
-                        <>
-                            <Boton
-                                type="button"
-                                tamano="alto"
-                                className="w-full py-4 text-balance"
-                                disabled={enviando || faltan > 0}
-                                aria-busy={enviando}
-                                onClick={enviar}
-                            >
-                                Reenviar la lista de hoy al odontólogo
-                            </Boton>
-                            <p className="text-lg text-suave lg:text-xl">
-                                Llega a{' '}
-                                <span className="break-all text-blanco">
-                                    {destino}
-                                </span>
-                            </p>
-                        </>
-                    ) : (
-                        <Resultado>Falta la cuenta del odontólogo.</Resultado>
-                    )}
-                    <div className="grid min-h-20 content-start gap-2">
-                        <div role="status">
-                            {enviando ? (
-                                <Resultado>Enviando.</Resultado>
-                            ) : corte ? (
-                                <Resultado tono="mal">
-                                    Se cortó la conexión con el sistema. Recarga
-                                    la página para ver si salió.
-                                </Resultado>
-                            ) : errors.lista ? (
-                                <Resultado>{errors.lista}</Resultado>
-                            ) : (
-                                reenvio && <UltimoReenvio aviso={reenvio} />
-                            )}
-                        </div>
-                        {!enviando && faltan > 0 && (
-                            <p className="text-lg text-suave tabular-nums">
-                                Puedes repetir en {faltan} s
-                            </p>
-                        )}
-                    </div>
-                </section>
-
-                <section>
-                    <h2 className="mb-2 text-[1.75rem] leading-tight font-semibold tracking-[-0.02em]">
-                        Lista de la mañana
-                    </h2>
-                    <p
-                        className={cn(
-                            'text-lg lg:text-xl',
-                            malaLista && 'text-error',
-                        )}
-                    >
-                        {textoDeLista(lista)}
-                    </p>
-                </section>
+        <Escritorio className="sistema">
+            <Head title="Sistema" />
+            <h1 className="sr-only">Sistema</h1>
+            <button
+                type="button"
+                className="boton boton-azul sistema-boton"
+                disabled={quieto}
+                aria-busy={enviando}
+                onClick={enviar}
+            >
+                {accion}
+                <span>{detalle}</span>
+            </button>
+            <p role="status" className="sr-only">
+                {enviando || faltan > 0 ? accion : errors.lista}
+            </p>
+            <div className="sistema-cuadros">
+                <Lista aviso={lista} />
+                <Reenvio aviso={reenvio} corte={corte} />
             </div>
-        </MarcoPanel>
+        </Escritorio>
     );
 }

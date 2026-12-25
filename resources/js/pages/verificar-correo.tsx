@@ -27,7 +27,7 @@ export default function VerificarCorreo({ email }: { email: string }) {
                     {...corregir.form()}
                     resetOnError={['clave_actual']}
                     onSuccess={() => setCorrigiendo(false)}
-                    className="alto formulario"
+                    className="acceso-formulario"
                 >
                     {({ errors, processing }) => (
                         <>
@@ -47,9 +47,7 @@ export default function VerificarCorreo({ email }: { email: string }) {
                                 required
                                 error={errors.clave_actual}
                             />
-                            <Boton tamano="alto" procesando={processing}>
-                                Enviar enlace
-                            </Boton>
+                            <Boton procesando={processing}>Enviar enlace</Boton>
                             <button
                                 type="button"
                                 className="enlace justify-self-center"
@@ -72,11 +70,7 @@ export default function VerificarCorreo({ email }: { email: string }) {
                     <div className="grid gap-3.5 sm:grid-cols-2">
                         <Form noValidate {...send.form()} className="grid">
                             {({ processing }) => (
-                                <Boton
-                                    variante="velo"
-                                    tamano="medio"
-                                    procesando={processing}
-                                >
+                                <Boton variante="velo" procesando={processing}>
                                     Enviar otro
                                 </Boton>
                             )}
@@ -84,7 +78,6 @@ export default function VerificarCorreo({ email }: { email: string }) {
                         <Boton
                             type="button"
                             variante="velo"
-                            tamano="medio"
                             onClick={() => setCorrigiendo(true)}
                         >
                             Corregir correo

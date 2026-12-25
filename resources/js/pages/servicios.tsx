@@ -1,79 +1,65 @@
-import { Form } from '@inertiajs/react';
+import { Form, router } from '@inertiajs/react';
 import { useState } from 'react';
 import Boton from '@/components/Boton';
 import Campo from '@/components/Campo';
-import Selector from '@/components/Selector';
+import Interruptor from '@/components/Interruptor';
+import Tiempo from '@/components/Tiempo';
 import MarcoAjustes from '@/layouts/MarcoAjustes';
-import { duracion } from '@/lib/citas';
-import { cn } from '@/lib/utils';
+import type { Servicio } from '@/lib/duraciones';
+import { useDuraciones } from '@/lib/duraciones';
 import { activar, crear, desactivar, guardar } from '@/routes/servicios';
 
-type Servicio = {
-    id: number;
-    nombre: string;
-    duracion_minutos: number;
-    precio: string | null;
-    activo: boolean;
-};
+type Props = { servicios: Servicio[] };
 
-const duraciones = [30, 60, 90, 120, 150, 180, 210, 240];
+const NUEVA = 30;
 
 function FormularioServicio({
     servicio,
+    minutos,
     onCerrar,
 }: {
     servicio?: Servicio;
+    minutos?: number;
     onCerrar: () => void;
 }) {
-    const [minutos, setMinutos] = useState(servicio?.duracion_minutos ?? 30);
-    const cambiaDuracion =
-        servicio !== undefined && minutos !== servicio.duracion_minutos;
+    const [duracion, setDuracion] = useState(minutos ?? NUEVA);
 
     return (
         <Form
             noValidate
             {...(servicio ? guardar.form(servicio.id) : crear.form())}
-            options={{ preserveScroll: 'errors' }}
+            transform={(datos) => ({ ...datos, duracion_minutos: duracion })}
+            options={{ preserveScroll: true, preserveState: true }}
             onSuccess={onCerrar}
-            className="grid gap-5 sm:grid-cols-2"
+            className="servicio-formulario"
         >
             {({ errors, processing }) => (
                 <>
-                    <div className="sm:col-span-2">
-                        <Campo
-                            nombre="nombre"
-                            etiqueta="Nombre"
-                            maxLength={80}
-                            defaultValue={servicio?.nombre}
-                            autoFocus
-                            required
-                            error={errors.nombre}
-                        />
-                    </div>
-                    <Selector
-                        nombre="duracion_minutos"
-                        etiqueta="Duración"
-                        value={minutos}
-                        onChange={(e) => setMinutos(Number(e.target.value))}
-                        error={errors.duracion_minutos}
-                    >
-                        {duraciones.map((opcion) => (
-                            <option key={opcion} value={opcion}>
-                                {duracion(opcion)}
-                            </option>
-                        ))}
-                    </Selector>
+                    <Campo
+                        nombre="nombre"
+                        etiqueta="Nombre"
+                        maxLength={80}
+                        defaultValue={servicio?.nombre}
+                        autoFocus
+                        required
+                        error={errors.nombre ?? errors.duracion_minutos}
+                    />
                     <Campo
                         nombre="precio"
                         etiqueta="Precio en Bs, opcional"
                         inputMode="decimal"
-                        defaultValue={servicio?.precio ?? ''}
+                        autoComplete="off"
+                        defaultValue={servicio?.precio?.replace('.', ',') ?? ''}
                         error={errors.precio}
                     />
-                    <p role="status" className="empty:hidden sm:col-span-2">
-                        {cambiaDuracion && 'Las citas ya agendadas no cambian.'}
-                    </p>
-                    <div className="flex flex-wrap gap-3 *:flex-1 sm:col-span-2">
+                    {!servicio && (
+                        <Tiempo
+                            nombre="servicio nuevo"
+                            minutos={duracion}
+                            onCambiar={setDuracion}
+                        />
+                    )}
+                    <div className="flex gap-2.5">
                         <Boton procesando={processing}>Guardar</Boton>
                         <Boton type="button" variante="velo" onClick={onCerrar}>
                             Cancelar
@@ -85,101 +71,113 @@ function FormularioServicio({
     );
 }
 
-function Fila({
-    servicio,
-    onEditar,
-}: {
-    servicio: Servicio;
-    onEditar: () => void;
-}) {
-    const estado = servicio.activo ? desactivar : activar;
+export default function Servicios({ servicios }: Props) {
+    const [abierto, setAbierto] = useState<number | 'nuevo' | null>(null);
+    const [avisado, setAvisado] = useState<number | null>(null);
+    const [orden] = useState(() => servicios.map(({ id }) => id));
+    const { minutosDe, falloDe, cambiar } = useDuraciones(servicios);
+    const cerrar = () => setAbierto(null);
+
+    const lugar = ({ id }: Servicio) =>
+        orden.includes(id) ? orden.indexOf(id) : orden.length;
+    const enSuLugar = servicios.toSorted((a, b) => lugar(a) - lugar(b));
+
+    const prender = ({ id }: Servicio, activo: boolean) =>
+        router
+            .optimistic<Props>((props) => ({
+                servicios: props.servicios.map((s) =>
+                    s.id === id ? { ...s, activo } : s,
+                ),
+            }))
+            .post(
+                (activo ? activar : desactivar).url(id),
+                {},
+                { preserveScroll: true, preserveState: true },
+            );
 
     return (
-        <div
-            className={cn(
-                'fila gap-x-5 gap-y-3 py-3 sm:grid-cols-[minmax(0,1fr)_auto]',
-                !servicio.activo && 'text-tenue',
-            )}
-        >
-            <div className="min-w-0">
-                <h2 className="text-2xl leading-tight font-semibold tracking-[-0.02em] break-words lg:text-[1.6875rem]">
-                    {servicio.nombre}
-                </h2>
-                <p className="mt-0.5 text-suave tabular-nums">
-                    {[
-                        duracion(servicio.duracion_minutos),
-                        servicio.precio &&
-                            `Bs ${servicio.precio.replace('.', ',')}`,
-                        !servicio.activo && 'inactivo',
-                    ]
-                        .filter(Boolean)
-                        .join(', ')}
-                </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
+        <MarcoAjustes titulo="Servicios" className="servicios">
+            <ul className="renglones">
+                {enSuLugar.map((servicio) => {
+                    const { id, nombre, precio, activo } = servicio;
+                    const minutos = minutosDe(servicio);
+                    const fallo = falloDe(id);
+
+                    return (
+                        <li
+                            key={id}
+                            className="servicio"
+                            data-apagado={!activo || undefined}
+                        >
+                            {abierto === id ? (
+                                <FormularioServicio
+                                    servicio={servicio}
+                                    minutos={minutos}
+                                    onCerrar={cerrar}
+                                />
+                            ) : (
+                                <>
+                                    <div className="servicio-nombre">
+                                        <button
+                                            type="button"
+                                            aria-label={`Editar ${nombre}`}
+                                            onClick={() => setAbierto(id)}
+                                        >
+                                            {nombre}
+                                            {precio && (
+                                                <span>
+                                                    Bs{' '}
+                                                    {precio.replace('.', ',')}
+                                                </span>
+                                            )}
+                                        </button>
+                                        {fallo ? (
+                                            <p
+                                                role="alert"
+                                                className="text-error"
+                                            >
+                                                {fallo}
+                                            </p>
+                                        ) : (
+                                            avisado === id && (
+                                                <p role="status">
+                                                    Las citas ya agendadas no
+                                                    cambian
+                                                </p>
+                                            )
+                                        )}
+                                    </div>
+                                    <Tiempo
+                                        nombre={nombre}
+                                        minutos={minutos}
+                                        onCambiar={(nuevos) => {
+                                            cambiar(id, nuevos);
+                                            setAvisado(avisado ?? id);
+                                        }}
+                                    />
+                                    <Interruptor
+                                        etiqueta={nombre}
+                                        activo={activo}
+                                        onChange={(prendido) =>
+                                            prender(servicio, prendido)
+                                        }
+                                    />
+                                </>
+                            )}
+                        </li>
+                    );
+                })}
+                {abierto === 'nuevo' && (
+                    <li className="servicio">
+                        <FormularioServicio onCerrar={cerrar} />
+                    </li>
+                )}
+            </ul>
+            {abierto !== 'nuevo' && (
                 <Boton
                     type="button"
                     variante="velo"
-                    onClick={onEditar}
-                    aria-label={`Editar ${servicio.nombre}`}
-                    className="min-h-12 px-5 text-lg"
-                >
-                    Editar
-                </Boton>
-                <Form
-                    {...estado.form(servicio.id)}
-                    options={{ preserveScroll: 'errors' }}
-                >
-                    {({ processing }) => (
-                        <Boton
-                            variante="velo"
-                            procesando={processing}
-                            aria-label={`${servicio.activo ? 'Desactivar' : 'Activar'} ${servicio.nombre}`}
-                            className="min-h-12 min-w-32 px-5 text-lg"
-                        >
-                            {servicio.activo ? 'Desactivar' : 'Activar'}
-                        </Boton>
-                    )}
-                </Form>
-            </div>
-        </div>
-    );
-}
-
-export default function Servicios({ servicios }: { servicios: Servicio[] }) {
-    const [abierto, setAbierto] = useState<number | 'nuevo' | null>(null);
-    const cerrar = () => setAbierto(null);
-
-    return (
-        <MarcoAjustes titulo="Servicios">
-            <ul className="filas mb-4">
-                {servicios.map((servicio) => (
-                    <li key={servicio.id}>
-                        {abierto === servicio.id ? (
-                            <div className="fila py-5">
-                                <FormularioServicio
-                                    servicio={servicio}
-                                    onCerrar={cerrar}
-                                />
-                            </div>
-                        ) : (
-                            <Fila
-                                servicio={servicio}
-                                onEditar={() => setAbierto(servicio.id)}
-                            />
-                        )}
-                    </li>
-                ))}
-            </ul>
-            {abierto === 'nuevo' ? (
-                <section aria-label="Nuevo servicio" className="fila py-5">
-                    <FormularioServicio onCerrar={cerrar} />
-                </section>
-            ) : (
-                <Boton
-                    type="button"
-                    tamano="medio"
-                    className="lg:mt-auto"
+                    className="nuevo-servicio"
                     onClick={() => setAbierto('nuevo')}
                 >
                     Nuevo servicio

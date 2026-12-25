@@ -70,7 +70,10 @@ export default function Agendar(props: Props) {
 
     if (props.paso === 'cerrado') {
         return (
-            <MarcoPanel lado={<Titulo>Sin servicios</Titulo>}>
+            <MarcoPanel
+                className="escritorio"
+                lado={<Titulo>Sin servicios</Titulo>}
+            >
                 <div className="grid flex-1 content-center">
                     <BotonEnlace href={verServicios()} tamano="alto">
                         Activar un servicio

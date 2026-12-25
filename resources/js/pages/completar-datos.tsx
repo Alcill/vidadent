@@ -17,7 +17,7 @@ export default function CompletarDatos({ nombre }: { nombre: string }) {
                 </Enlace>
             }
         >
-            <Form noValidate {...guardar.form()} className="alto formulario">
+            <Form noValidate {...guardar.form()} className="acceso-formulario">
                 {({ errors, processing }) => (
                     <>
                         <Campo
@@ -40,9 +40,7 @@ export default function CompletarDatos({ nombre }: { nombre: string }) {
                             nombre="acepta_mensajes"
                             etiqueta="Acepto que el consultorio me escriba sobre mis citas."
                         />
-                        <Boton tamano="alto" procesando={processing}>
-                            Continuar
-                        </Boton>
+                        <Boton procesando={processing}>Continuar</Boton>
                     </>
                 )}
             </Form>

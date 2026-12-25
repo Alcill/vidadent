@@ -89,7 +89,7 @@ export default function Pasos({
         <Marco
             inicio={inicio}
             barra={barra}
-            className={barra ? 'con-barra' : undefined}
+            className={barra ? 'con-barra escritorio' : undefined}
             lado={
                 paso === 'dia' ? (
                     <>

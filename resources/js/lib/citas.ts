@@ -26,8 +26,9 @@ export function partesDelDia(fecha: string) {
     return {
         numero: String(momento.getUTCDate()),
         semana: parte({ weekday: 'long' }),
-        semanaCorta: parte({ weekday: 'short' }),
+        semanaCorta: parte({ weekday: 'short' }).replace('.', ''),
         mes: parte({ month: 'long' }),
+        mesCorto: parte({ month: 'short' }).replace('.', ''),
         ano: String(momento.getUTCFullYear()),
     };
 }
@@ -49,6 +50,13 @@ export function duracion(minutos: number): string {
     return [enteras && `${enteras} h`, resto && `${resto} min`]
         .filter(Boolean)
         .join(' ');
+}
+
+/**
+ * En poco espacio, 1 h 30.
+ */
+export function duracionCorta(minutos: number): string {
+    return duracion(minutos).replace(/(?<=h \d+) min$/, '');
 }
 
 export function telefonoLegible(telefono: string): string {

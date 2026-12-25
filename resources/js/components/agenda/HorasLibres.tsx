@@ -1,32 +1,21 @@
 import { Link } from '@inertiajs/react';
-import type { CSSProperties } from 'react';
 import { hora } from '@/lib/agenda';
 import { agendar } from '@/routes/agenda';
 
-type Props = { dia: string; horas: number[]; citas: number };
+type Props = { dia: string; horas: number[] };
 
-const COLUMNAS = 5;
-
-export default function HorasLibres({ dia, horas, citas }: Props) {
+export default function HorasLibres({ dia, horas }: Props) {
     return (
         <ul
             aria-label="Horas libres"
-            className="horas-libres"
-            style={
-                {
-                    '--citas': citas,
-                    '--renglones': Math.ceil(horas.length / COLUMNAS),
-                } as CSSProperties
-            }
+            className="grid grid-cols-3 gap-2 sm:grid-cols-5"
         >
             {horas.map((minuto) => (
                 <li key={minuto} className="grid">
                     <Link
-                        href={agendar({
-                            query: { dia, hora: hora(minuto) },
-                        })}
+                        href={agendar({ query: { dia, hora: hora(minuto) } })}
                         aria-label={`Agendar a las ${hora(minuto)}`}
-                        className="boton rounded-2xl bg-transparent px-2 text-xl font-medium tabular-nums shadow-[inset_0_0_0_1.5px_rgb(255_255_255/0.35)] hover:bg-velo lg:text-2xl"
+                        className="boton boton-velo rounded-2xl px-2 text-xl tabular-nums"
                     >
                         {hora(minuto)}
                     </Link>

@@ -6,7 +6,7 @@ export const clasesEtiqueta =
 
 type Props = Omit<ComponentProps<'input'>, 'name' | 'id'> & {
     nombre: string;
-    etiqueta: string;
+    etiqueta?: string;
     ayuda?: string;
     error?: string;
 };
@@ -56,9 +56,11 @@ export default function Campo({
 }: Props) {
     return (
         <div>
-            <label htmlFor={nombre} className={clasesEtiqueta}>
-                {etiqueta}
-            </label>
+            {etiqueta && (
+                <label htmlFor={nombre} className={clasesEtiqueta}>
+                    {etiqueta}
+                </label>
+            )}
             <input
                 id={nombre}
                 name={nombre}

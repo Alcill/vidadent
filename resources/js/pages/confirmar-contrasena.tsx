@@ -11,7 +11,7 @@ export default function ConfirmarContrasena() {
                 noValidate
                 {...store.form()}
                 resetOnError
-                className="alto formulario"
+                className="acceso-formulario"
             >
                 {({ errors, processing }) => (
                     <>
@@ -22,9 +22,7 @@ export default function ConfirmarContrasena() {
                             required
                             error={errors.password}
                         />
-                        <Boton tamano="alto" procesando={processing}>
-                            Continuar
-                        </Boton>
+                        <Boton procesando={processing}>Continuar</Boton>
                     </>
                 )}
             </Form>

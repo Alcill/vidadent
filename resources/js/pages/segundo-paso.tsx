@@ -28,7 +28,7 @@ export default function SegundoPaso() {
                 key={conRespaldo ? 'respaldo' : 'codigo'}
                 {...store.form()}
                 resetOnError
-                className="alto formulario"
+                className="acceso-formulario"
             >
                 {({ errors, processing }) => (
                     <>
@@ -52,9 +52,7 @@ export default function SegundoPaso() {
                                 error={errors.code}
                             />
                         )}
-                        <Boton tamano="alto" procesando={processing}>
-                            Continuar
-                        </Boton>
+                        <Boton procesando={processing}>Continuar</Boton>
                     </>
                 )}
             </Form>

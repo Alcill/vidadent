@@ -1,16 +1,16 @@
 import { useForm } from '@inertiajs/react';
-import { Plus, X } from 'lucide-react';
 import { useState } from 'react';
 import Boton from '@/components/Boton';
+import Dialogo from '@/components/Dialogo';
 import type { Choque } from '@/components/DialogoChoque';
 import DialogoChoque from '@/components/DialogoChoque';
-import Selector from '@/components/Selector';
-import { horas } from '@/lib/horas';
+import FilaDelDia from '@/components/horario/FilaDelDia';
+import type { Horas, Lado, TramoGuardado } from '@/lib/horario';
+import { escalaDelHorario, juntar, masCercano, separar } from '@/lib/horario';
+import { useSalirSinGuardar } from '@/lib/salir';
 import { guardar } from '@/routes/horarios';
 
-export type Tramo = { dia: number; desde: string; hasta: string };
-
-const dias = [
+const nombres = [
     'Lunes',
     'Martes',
     'Miércoles',
@@ -20,13 +20,18 @@ const dias = [
     'Domingo',
 ];
 
-type Props = { tramos: Tramo[] };
+const HORA = 60;
+const DIA = 24 * HORA;
 
-export default function SemanaHorario({ tramos }: Props) {
+export default function SemanaHorario({ tramos }: { tramos: TramoGuardado[] }) {
     const form = useForm({ tramos });
     const errores = form.errors as Record<string, string | undefined>;
+    const dias = separar(form.data.tramos);
 
+    const [escala, setEscala] = useState(() => escalaDelHorario(dias));
+    const [apagados, setApagados] = useState<Record<number, Horas[]>>({});
     const [choque, setChoque] = useState<Choque | null>(null);
+    const salida = useSalirSinGuardar(form.isDirty && !form.processing);
 
     const enviar = (confirmadas: number[] = []) => {
         form.transform((datos) => ({ ...datos, confirmadas }));
@@ -37,37 +42,48 @@ export default function SemanaHorario({ tramos }: Props) {
 
                 if (!props.choque) {
                     form.setDefaults();
+                    setApagados({});
                 }
             },
         });
     };
 
-    const cambiar = (indice: number, cambio: Partial<Tramo>) =>
-        form.setData(
-            'tramos',
-            form.data.tramos.map((tramo, i) =>
-                i === indice ? { ...tramo, ...cambio } : tramo,
-            ),
-        );
+    const cambiar = (dia: number, nuevos: Horas[]) => {
+        if (nuevos.length === 0) {
+            setApagados({ ...apagados, [dia]: dias[dia] });
+        }
 
-    const agregar = (dia: number) => {
-        const ultimo = form.data.tramos.filter((t) => t.dia === dia).at(-1);
-        const desde = Math.min(
-            ultimo ? horas.indexOf(ultimo.hasta) + 4 : 16,
-            horas.length - 2,
-        );
-        const hasta = Math.min(desde + 8, horas.length - 1);
+        const semana = dias.with(dia, nuevos);
+        const { desde, hasta } = escalaDelHorario(semana);
 
-        form.setData('tramos', [
-            ...form.data.tramos,
-            { dia, desde: horas[desde], hasta: horas[hasta] },
-        ]);
+        form.clearErrors();
+        form.setData('tramos', juntar(semana));
+
+        // No se achica mientras cambia
+        if (
+            nuevos.some((t) => t.desde < escala.desde || t.hasta > escala.hasta)
+        ) {
+            setEscala({
+                desde: Math.min(escala.desde, desde),
+                hasta: Math.max(escala.hasta, hasta),
+            });
+        }
+    };
+
+    const ampliar = (lado: Lado): number => {
+        const nueva = {
+            desde: Math.max(0, escala.desde - (lado === 'desde' ? HORA : 0)),
+            hasta: Math.min(DIA, escala.hasta + (lado === 'hasta' ? HORA : 0)),
+        };
+        setEscala(nueva);
+
+        return nueva[lado];
     };
 
     return (
         <form
             noValidate
-            className="flex flex-1 flex-col"
+            className="contents"
             onSubmit={(e) => {
                 e.preventDefault();
                 enviar();
@@ -79,116 +95,52 @@ export default function SemanaHorario({ tramos }: Props) {
                 onCerrar={() => setChoque(null)}
                 onConfirmar={({ citas }) => enviar(citas.map((c) => c.id))}
             />
-            <ul className="filas flex-1">
-                {dias.map((nombre, i) => {
-                    const dia = i + 1;
-                    const delDia = form.data.tramos
-                        .map((tramo, indice) => ({ ...tramo, indice }))
-                        .filter((tramo) => tramo.dia === dia);
-                    const error = errores[`dia_${dia}`];
-
-                    return (
-                        <li key={nombre}>
-                            <div className="fila fila-horario grid-cols-[minmax(0,1fr)_auto] gap-x-4 gap-y-2 py-2.5 md:grid-cols-[8rem_minmax(0,1fr)_auto]">
-                                <h2 className="text-[1.375rem] font-semibold tracking-[-0.02em] lg:text-2xl">
-                                    {nombre}
-                                </h2>
-                                <button
-                                    type="button"
-                                    aria-label={`Agregar tramo al ${nombre.toLowerCase()}`}
-                                    onClick={() => agregar(dia)}
-                                    className="redondo md:order-last"
-                                >
-                                    <Plus className="size-6" aria-hidden />
-                                </button>
-                                <div className="col-span-2 flex flex-wrap items-center gap-x-6 gap-y-2 md:col-span-1">
-                                    {delDia.length === 0 && (
-                                        <p className="text-lg text-suave">
-                                            Cerrado
-                                        </p>
-                                    )}
-                                    {delDia.map(
-                                        ({ indice, desde, hasta }, n) => (
-                                            <div
-                                                key={indice}
-                                                role="group"
-                                                aria-label={`${nombre}, tramo ${n + 1}`}
-                                                className="flex min-w-0 items-center gap-1.5"
-                                            >
-                                                {(
-                                                    ['desde', 'hasta'] as const
-                                                ).map((lado) => (
-                                                    <Selector
-                                                        key={lado}
-                                                        nombre={`${lado}-${indice}`}
-                                                        etiqueta={
-                                                            lado === 'desde'
-                                                                ? 'Desde'
-                                                                : 'Hasta'
-                                                        }
-                                                        etiquetaOculta
-                                                        className="min-h-12 w-auto pr-9 pl-3 text-lg font-medium lg:text-xl"
-                                                        value={
-                                                            lado === 'desde'
-                                                                ? desde
-                                                                : hasta
-                                                        }
-                                                        onChange={(e) =>
-                                                            cambiar(indice, {
-                                                                [lado]: e.target
-                                                                    .value,
-                                                            })
-                                                        }
-                                                    >
-                                                        {horas.map((hora) => (
-                                                            <option key={hora}>
-                                                                {hora}
-                                                            </option>
-                                                        ))}
-                                                    </Selector>
-                                                ))}
-                                                <button
-                                                    type="button"
-                                                    aria-label={`Quitar tramo ${n + 1} del ${nombre.toLowerCase()}`}
-                                                    onClick={() =>
-                                                        form.setData(
-                                                            'tramos',
-                                                            form.data.tramos.filter(
-                                                                (_, j) =>
-                                                                    j !==
-                                                                    indice,
-                                                            ),
-                                                        )
-                                                    }
-                                                    className="redondo bg-transparent text-suave"
-                                                >
-                                                    <X
-                                                        className="size-5"
-                                                        aria-hidden
-                                                    />
-                                                </button>
-                                            </div>
-                                        ),
-                                    )}
-                                    {error && (
-                                        <p
-                                            role="alert"
-                                            className="w-full font-medium text-error"
-                                        >
-                                            {error}
-                                        </p>
-                                    )}
-                                </div>
-                            </div>
-                        </li>
-                    );
-                })}
+            <Dialogo
+                abierto={salida.pregunta}
+                titulo="No guardaste el horario"
+                onCerrar={salida.quedarse}
+                acciones={
+                    <>
+                        <Boton
+                            type="button"
+                            variante="velo"
+                            onClick={salida.salir}
+                        >
+                            Salir sin guardar
+                        </Boton>
+                        <Boton type="button" onClick={salida.quedarse}>
+                            Seguir aquí
+                        </Boton>
+                    </>
+                }
+            >
+                {null}
+            </Dialogo>
+            <ul className="renglones">
+                {nombres.map((nombre, dia) => (
+                    <FilaDelDia
+                        key={nombre}
+                        nombre={nombre}
+                        tramos={dias[dia]}
+                        escala={escala}
+                        error={errores[`dia_${dia + 1}`]}
+                        onCambiar={(nuevos) => cambiar(dia, nuevos)}
+                        onPrender={(abierto) =>
+                            cambiar(
+                                dia,
+                                abierto
+                                    ? (apagados[dia] ?? masCercano(dias, dia))
+                                    : [],
+                            )
+                        }
+                        onAmpliar={ampliar}
+                    />
+                ))}
             </ul>
             <Boton
-                tamano="medio"
-                variante={form.isDirty ? 'azul' : 'velo'}
                 procesando={form.processing}
-                className="mt-4"
+                disabled={!form.isDirty || form.processing}
+                className="guardar"
             >
                 Guardar
             </Boton>

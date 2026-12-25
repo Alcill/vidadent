@@ -1,5 +1,5 @@
 import { sumarDias } from '@/lib/calendario';
-import { diaLargo } from '@/lib/citas';
+import { diaLargo, mayuscula, partesDelDia } from '@/lib/citas';
 
 export type Estado = 'reservada' | 'atendida' | 'cancelada' | 'no_asistio';
 
@@ -175,6 +175,29 @@ export function nombreDelDia(fecha: string, hoy: string): string {
     }
 
     return diaLargo(fecha);
+}
+
+export function diaCorto(fecha: string, hoy: string): string {
+    if (fecha === hoy || fecha === sumarDias(hoy, 1)) {
+        return mayuscula(nombreDelDia(fecha, hoy));
+    }
+
+    const { semanaCorta, numero, mesCorto } = partesDelDia(fecha);
+
+    return `${mayuscula(semanaCorta)} ${numero} ${mesCorto}`;
+}
+
+export function estadoDe(
+    cita: { estado: Estado; porResolver?: boolean },
+    paso: boolean,
+): string {
+    if (cita.porResolver) {
+        return 'Por resolver';
+    }
+
+    return paso && cita.estado === 'reservada'
+        ? 'Falta marcar'
+        : estados[cita.estado];
 }
 
 export function horasLibres(dia: Dia, desde: number): number[] {

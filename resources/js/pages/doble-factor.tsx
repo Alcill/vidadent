@@ -1,8 +1,7 @@
-import { Form, Link, usePage } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
 import Boton from '@/components/Boton';
 import Campo from '@/components/Campo';
-import Titulo from '@/components/Titulo';
-import MarcoPanel from '@/layouts/MarcoPanel';
+import Escritorio from '@/layouts/Escritorio';
 import { logout } from '@/routes';
 import {
     confirm,
@@ -94,82 +93,86 @@ export default function DobleFactor({
     const { soloDobleFactor } = usePage<{ soloDobleFactor?: boolean }>().props;
 
     return (
-        <MarcoPanel
-            lado={
-                <>
-                    <Titulo>Ingreso en dos pasos</Titulo>
-                    {obligatorio && !activo && (
-                        <p className="text-xl lg:mt-6">
-                            Tu cuenta lo necesita para continuar.
-                        </p>
-                    )}
-                    {soloDobleFactor && (
-                        <Link
-                            href={logout()}
-                            as="button"
-                            className="enlace justify-self-start lg:mt-auto lg:self-start"
-                        >
-                            Salir
-                        </Link>
-                    )}
-                </>
-            }
-        >
-            {activo && (
-                <div className="grid flex-1 content-center">
-                    {codigos.length > 0 && <Codigos codigos={codigos} />}
-                    <div className="grid gap-3.5">
-                        <Form
-                            noValidate
-                            {...regenerateRecoveryCodes.form()}
-                            className="grid"
-                        >
-                            {({ processing }) => (
-                                <Boton
-                                    variante="velo"
-                                    tamano="medio"
-                                    procesando={processing}
-                                >
-                                    Crear códigos de respaldo
-                                </Boton>
-                            )}
-                        </Form>
-                        <Form noValidate {...disable.form()} className="grid">
-                            {({ processing }) => (
-                                <Boton
-                                    variante="velo"
-                                    tamano="medio"
-                                    procesando={processing}
-                                >
-                                    Desactivar
-                                </Boton>
-                            )}
-                        </Form>
+        <Escritorio className="ajustes">
+            <Head title="Verificación en dos pasos" />
+            <div className="flex flex-col gap-4">
+                <h1 className="ajustes-titulo">Verificación en dos pasos</h1>
+                {obligatorio && !activo && (
+                    <p className="text-xl">
+                        Tu cuenta la necesita para continuar.
+                    </p>
+                )}
+                {soloDobleFactor && (
+                    <Link
+                        href={logout()}
+                        as="button"
+                        className="enlace self-start lg:mt-auto"
+                    >
+                        Salir
+                    </Link>
+                )}
+            </div>
+            <div className="vidrio ajustes-panel py-4">
+                {activo && (
+                    <div className="grid flex-1 content-center">
+                        {codigos.length > 0 && <Codigos codigos={codigos} />}
+                        <div className="grid gap-3.5">
+                            <Form
+                                noValidate
+                                {...regenerateRecoveryCodes.form()}
+                                className="grid"
+                            >
+                                {({ processing }) => (
+                                    <Boton
+                                        variante="velo"
+                                        tamano="medio"
+                                        procesando={processing}
+                                    >
+                                        Crear códigos de respaldo
+                                    </Boton>
+                                )}
+                            </Form>
+                            <Form
+                                noValidate
+                                {...disable.form()}
+                                className="grid"
+                            >
+                                {({ processing }) => (
+                                    <Boton
+                                        variante="velo"
+                                        tamano="medio"
+                                        procesando={processing}
+                                    >
+                                        Desactivar
+                                    </Boton>
+                                )}
+                            </Form>
+                        </div>
                     </div>
-                </div>
-            )}
+                )}
 
-            {!activo && configuracion && <Configurar {...configuracion} />}
+                {!activo && configuracion && <Configurar {...configuracion} />}
 
-            {!activo && !configuracion && (
-                <Form
-                    noValidate
-                    {...enable.form()}
-                    className="grid flex-1 content-center gap-8"
-                >
-                    {({ processing }) => (
-                        <>
-                            <p className="text-2xl leading-snug lg:text-4xl">
-                                Al ingresar te pediremos también un código de tu
-                                celular.
-                            </p>
-                            <Boton tamano="alto" procesando={processing}>
-                                Activar
-                            </Boton>
-                        </>
-                    )}
-                </Form>
-            )}
-        </MarcoPanel>
+                {!activo && !configuracion && (
+                    <Form
+                        noValidate
+                        {...enable.form()}
+                        className="grid flex-1 content-center gap-8"
+                    >
+                        {({ processing }) => (
+                            <>
+                                <p className="text-2xl leading-snug lg:text-4xl">
+                                    Al ingresar te pediremos también un código
+                                    de tu celular.
+                                </p>
+                                <Boton tamano="alto" procesando={processing}>
+                                    Activar
+                                </Boton>
+                            </>
+                        )}
+                    </Form>
+                )}
+            </div>
+        </Escritorio>
     );
 }

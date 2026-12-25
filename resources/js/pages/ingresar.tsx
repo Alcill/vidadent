@@ -26,7 +26,7 @@ export default function Ingresar({ conGoogle }: { conGoogle: boolean }) {
                 noValidate
                 {...store.form()}
                 resetOnError={['password']}
-                className="alto formulario"
+                className="acceso-formulario"
             >
                 {({ errors, processing }) => (
                     <>
@@ -46,9 +46,7 @@ export default function Ingresar({ conGoogle }: { conGoogle: boolean }) {
                             error={errors.password}
                         />
                         <Casilla nombre="remember" etiqueta="Recordarme" />
-                        <Boton tamano="alto" procesando={processing}>
-                            Ingresar
-                        </Boton>
+                        <Boton procesando={processing}>Ingresar</Boton>
                     </>
                 )}
             </Form>
