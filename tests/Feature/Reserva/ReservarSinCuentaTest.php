@@ -8,6 +8,7 @@ use App\Models\HistorialCita;
 use App\Models\Paciente;
 use App\Models\Servicio;
 use App\Models\User;
+use App\Notifications\CitaDelPaciente;
 use App\Services\AvisosDeCita;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Route;
@@ -30,7 +31,7 @@ function agendar(array $datos = [], array $eleccion = [])
     ]);
 }
 
-test('se agenda con nombre y celular, sin correos', function () {
+test('se agenda con nombre y celular, sin correos al paciente', function () {
     agendar(['nombre' => ' Persona  de Prueba ', 'celular' => '0000 0001'])->assertRedirect(route('reservar.lista'));
 
     $cita = Cita::sole();
@@ -44,7 +45,8 @@ test('se agenda con nombre y celular, sin correos', function () {
             'permiso_mensajes_en' => null,
         ])
         ->and(HistorialCita::sole()->user_id)->toBeNull();
-    Notification::assertNothingSent();
+    Notification::assertCount(1);
+    Notification::assertSentOnDemandTimes(CitaDelPaciente::class, 1);
 });
 
 test('el WhatsApp lleva a la cita correcta y la firma protege el enlace', function () {

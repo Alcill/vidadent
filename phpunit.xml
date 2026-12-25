@@ -21,6 +21,7 @@
         <env name="CONSULTORIO_TELEFONO" value="" force="true"/>
         <env name="CONSULTORIO_WHATSAPP" value="" force="true"/>
         <env name="CONSULTORIO_DIRECCION" value="" force="true"/>
+        <env name="CIFRAR_HISTORIAL" value="true" force="true"/>
         <env name="MARCA_CARPETA" value="storage/framework/testing/marca" force="true"/>
         <env name="APP_ENV" value="testing"/>
         <env name="APP_MAINTENANCE_DRIVER" value="file"/>
@@ -32,8 +33,14 @@
         <env name="DB_URL" value="" force="true"/>
         <env name="REDIS_DB" value="14" force="true"/>
         <env name="REDIS_CACHE_DB" value="15" force="true"/>
-        <env name="MAIL_MAILER" value="array"/>
-        <env name="QUEUE_CONNECTION" value="sync"/>
+        <env name="MAIL_MAILER" value="array" force="true"/>
+        <env name="MAIL_URL" value="" force="true"/>
+        <env name="MAIL_HOST" value="correo" force="true"/>
+        <env name="MAIL_PORT" value="1025" force="true"/>
+        <env name="MAIL_USERNAME" value="" force="true"/>
+        <env name="MAIL_PASSWORD" value="" force="true"/>
+        <env name="MAIL_FROM_ADDRESS" value="hola@example.com" force="true"/>
+        <env name="QUEUE_CONNECTION" value="sync" force="true"/>
         <env name="SESSION_DRIVER" value="array"/>
     </php>
 </phpunit>

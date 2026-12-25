@@ -1,11 +1,14 @@
 <?php
 
+use App\Enums\EstadoAviso;
 use App\Enums\EstadoCita;
+use App\Enums\TipoAviso;
 use App\Exceptions\CancelacionRechazada;
 use App\Exceptions\ChoqueConCitas;
 use App\Exceptions\HoraOcupada;
 use App\Exceptions\ReservaRechazada;
 use App\Exceptions\TopeDeCitas;
+use App\Models\Aviso;
 use App\Models\Bloqueo;
 use App\Models\Cita;
 use App\Models\HistorialCita;
@@ -178,4 +181,25 @@ test('dos citas que cambian de hora entre sí a la vez no se cruzan', function (
     ]);
 
     expect($salidas[0])->toStartWith(HoraOcupada::class)->and($salidas[1])->toBe('entró');
+});
+
+test('la lista de la mañana con dos procesos a la vez sale una vez', function () {
+    Cita::factory()->para($this->odontologo, $this->lunes->toDateString().' 09:00')->create();
+    $lista = ['accion' => 'lista', 'inicio' => $this->lunes->toIso8601String(), 'ahora' => $this->lunes->setTime(7, 0)->toIso8601String()];
+
+    $salidas = aLaVez([$lista, $lista]);
+
+    expect($salidas)->toBe([RuntimeException::class.'|ya estaba', 'entró'])
+        ->and(Aviso::sole()->only(['estado', 'intentos']))->toBe(['estado' => EstadoAviso::Enviado, 'intentos' => 1]);
+});
+
+test('el mismo aviso en dos colas a la vez sale una vez', function () {
+    $cita = Cita::factory()->para($this->odontologo, $this->lunes->toDateString().' 09:00')->create();
+    $aviso = Aviso::forceCreate(['odontologo_id' => $this->odontologo->id, 'cita_id' => $cita->id, 'tipo' => TipoAviso::Reserva, 'clave' => 'reserva:1', 'creado_en' => now()]);
+    $repartir = ['accion' => 'repartir', 'aviso' => $aviso->id, 'inicio' => $cita->inicio->toIso8601String()];
+
+    $salidas = aLaVez([$repartir, $repartir]);
+
+    expect($salidas)->toBe([RuntimeException::class.'|ya estaba', 'entró'])
+        ->and($aviso->refresh()->intentos)->toBe(1);
 });

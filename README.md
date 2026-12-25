@@ -2,7 +2,7 @@
 
 Sistema de citas para un consultorio dental. El paciente reserva solo y el odontólogo ve su agenda ordenada.
 
-Estado actual, cuentas, reserva con y sin cuenta, y la agenda del odontólogo con sus horarios, bloqueos y servicios.
+Estado actual, cuentas, reserva con y sin cuenta, la agenda del odontólogo con sus horarios, bloqueos y servicios, y sus avisos por correo.
 
 ## Stack
 
@@ -130,9 +130,79 @@ El sistema anota ingresos, intentos fallidos y cambios de seguridad. Este comand
 docker compose exec app php artisan vidadent:borrar-eventos
 ```
 
-## Correos de prueba
+## Avisos al odontólogo
 
-Ningún correo sale a internet. Los de verificación y de contraseña se ven en <http://localhost:8025>.
+El odontólogo recibe por correo la lista del día a las 7:00, hora de Bolivia, y un aviso cuando un paciente reserva o cancela. Si el sistema estaba apagado a las 7:00, la lista sale al prenderse, hasta las 12:00. Sin citas no sale.
+
+En `/mi-cuenta` elige a qué correo llegan y apaga los avisos de cada reserva. El administrador reenvía la lista de hoy desde `/sistema`.
+
+Los servicios `cola` y `tareas` se prenden con los demás. Si cambias el código o el `.env`, reinícialos, porque siguen con lo anterior.
+
+```sh
+docker compose restart cola tareas
+```
+
+Los avisos de más de 180 días se borran solos cada día, igual que los eventos de seguridad.
+
+## Correo
+
+### Mailpit, para probar
+
+Así viene configurado. Ningún correo sale a internet, todos se ven en <http://localhost:8025>.
+
+### Gmail, para enviar de verdad
+
+1. En la cuenta de Google, activa la verificación en dos pasos y crea una contraseña de aplicación en <https://myaccount.google.com/apppasswords>.
+2. Cambia estas variables en `.env`. La contraseña de aplicación va sin espacios.
+
+    ```ini
+    MAIL_HOST=smtp.gmail.com
+    MAIL_PORT=465
+    MAIL_USERNAME=tu-cuenta@gmail.com
+    MAIL_PASSWORD=la-contraseña-de-aplicación
+    MAIL_FROM_ADDRESS="tu-cuenta@gmail.com"
+    ```
+
+3. Reinicia los servicios que envían.
+
+    ```sh
+    docker compose restart cola tareas
+    ```
+
+4. Comprueba que sale. Si falla, dice qué está mal.
+
+    ```sh
+    docker compose exec app php artisan vidadent:probar-correo tu-cuenta@gmail.com
+    ```
+
+Con Gmail puesto, los correos a `example.com` y otros dominios de ejemplo no salen.
+
+### Volver a Mailpit
+
+Deja `MAIL_HOST=correo` y `MAIL_PORT=1025`, vacía `MAIL_USERNAME` y `MAIL_PASSWORD`, y repite el paso 3.
+
+## Demo desde el celular
+
+El celular y la PC tienen que estar en la misma red. Sirve la zona wifi del propio celular.
+
+```sh
+./demo.sh prender
+```
+
+Prepara las pantallas, publica la web en la dirección de la PC y la muestra. Mailpit, la base y Redis siguen solo en la PC. Mientras dura, usa esa misma dirección también en la PC, `localhost:8000` no responde.
+
+```sh
+./demo.sh apagar
+```
+
+Apaga la demo y deja todo como estaba. Los datos se conservan.
+
+- Si la PC tiene varias direcciones, elige la de la red local. Para usar otra, `./demo.sh prender 192.168.1.20`.
+- Si cambias de red, repite `./demo.sh prender`, porque la dirección cambia.
+- Va por http, sin cifrar. Úsala en una red de confianza y con pacientes inventados.
+- El ingreso con Google no aparece, porque Google no acepta esas direcciones.
+
+Si el celular no abre la página, mira primero que esté en la misma red. Después mira el cortafuegos, `sudo ufw status` dice si está activo. Si lo está y la bloquea, `sudo ufw allow from 192.168.1.0/24 to any port 8000 proto tcp` la permite solo desde esa red. Cambia la red por la tuya.
 
 ## Ingreso con Google
 
@@ -173,6 +243,12 @@ Recorridos en un navegador, contra la base `vidadent_recorridos`. La primera vez
 
 ```sh
 docker compose run --rm recorridos
+```
+
+La demo por la dirección de red, también con la base de recorridos. Prende la demo, la prueba y la apaga.
+
+```sh
+tests/recorridos/demo.sh
 ```
 
 Corregir el estilo automáticamente.

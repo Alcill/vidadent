@@ -1,0 +1,31 @@
+x-recorridos: &recorridos
+    APP_ENV: recorridos
+    DB_DATABASE: vidadent_recorridos
+    REDIS_DB: '12'
+    REDIS_CACHE_DB: '13'
+    MAIL_MAILER: smtp
+    MAIL_HOST: correo
+    MAIL_PORT: '1025'
+    MAIL_USERNAME: ''
+    MAIL_PASSWORD: ''
+    MAIL_FROM_ADDRESS: hola@example.com
+    CONSULTORIO_TELEFONO: ''
+    CONSULTORIO_WHATSAPP: ''
+    CONSULTORIO_DIRECCION: ''
+    MARCA_CARPETA: storage/framework/testing/marca-recorridos
+
+services:
+    app:
+        environment: *recorridos
+
+    cola:
+        environment: *recorridos
+
+    tareas:
+        environment: *recorridos
+
+    recorridos:
+        environment:
+            DIRECCION_DEMO: http://${DEMO_IP}:${PUERTO_WEB:-8000}
+        network_mode: !reset null
+        depends_on: !reset []
