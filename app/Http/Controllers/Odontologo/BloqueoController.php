@@ -6,6 +6,7 @@ use App\Actions\CrearBloqueo;
 use App\Exceptions\ChoqueConCitas;
 use App\Http\Controllers\Controller;
 use App\Http\Requests\Odontologo\BloqueoRequest;
+use App\Http\Resources\BloqueoResource;
 use App\Http\Resources\ChoqueResource;
 use App\Models\Bloqueo;
 use App\Models\User;
@@ -25,11 +26,7 @@ class BloqueoController extends Controller
         Gate::authorize('gestionarHorario', $odontologo);
 
         return Inertia::render('bloqueos', [
-            'bloqueos' => $odontologo->bloqueos()->where('fin', '>', now())->orderBy('inicio')->get()->map(fn (Bloqueo $bloqueo): array => [
-                'id' => $bloqueo->id,
-                'cuando' => Fecha::rango($bloqueo->inicio, $bloqueo->fin),
-                'motivo' => $bloqueo->motivo,
-            ]),
+            'bloqueos' => $odontologo->bloqueos()->where('fin', '>', now())->orderBy('inicio')->get()->map(BloqueoResource::desde(...)),
             'hoy' => Fecha::hoy()->toDateString(),
             'cerrados' => $agenda->cerrados($odontologo),
             'choque' => session('choque'),

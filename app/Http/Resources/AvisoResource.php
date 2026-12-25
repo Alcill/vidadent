@@ -13,22 +13,23 @@ class AvisoResource
     /**
      * Nada de citas ni pacientes.
      *
-     * @return array{id: int, estado: string, cuando: string, error: string|null, detenido: bool}
+     * @return array{id: int, estado: string, dia: string, hora: string, error: string|null, detenido: bool}
      */
     public static function desde(Aviso $aviso): array
     {
         $momento = $aviso->enviado_en ?? $aviso->creado_en;
-        $dia = Fecha::local($momento);
         $hora = Fecha::hora($momento);
+        $dia = match (true) {
+            Fecha::local($momento)->isSameDay(Fecha::hoy()) => 'hoy',
+            Fecha::local($momento)->isSameDay(Fecha::hoy()->subDay()) => 'ayer',
+            default => 'el '.Fecha::diaCorto($momento),
+        };
 
         return [
             'id' => $aviso->id,
             'estado' => $aviso->estado->value,
-            'cuando' => match (true) {
-                $dia->isSameDay(Fecha::hoy()) => "hoy a las {$hora}",
-                $dia->isSameDay(Fecha::hoy()->subDay()) => "ayer a las {$hora}",
-                default => 'el '.Fecha::diaCorto($momento)." a las {$hora}",
-            },
+            'dia' => $dia,
+            'hora' => $hora,
             'error' => $aviso->error,
             'detenido' => $aviso->estado === EstadoAviso::Pendiente
                 && $aviso->creado_en < now()->subMinutes(self::MINUTOS_EN_ESPERA),

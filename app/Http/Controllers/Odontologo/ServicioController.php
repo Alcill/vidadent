@@ -6,6 +6,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Odontologo\ServicioRequest;
 use App\Models\Servicio;
 use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Response as SinContenido;
 use Illuminate\Support\Facades\Gate;
 use Inertia\Inertia;
 use Inertia\Response;
@@ -28,9 +29,13 @@ class ServicioController extends Controller
         return to_route('servicios')->with('status', 'Creamos el servicio.');
     }
 
-    public function update(ServicioRequest $request, Servicio $servicio): RedirectResponse
+    public function update(ServicioRequest $request, Servicio $servicio): RedirectResponse|SinContenido
     {
         $servicio->update($request->validated());
+
+        if ($request->expectsJson()) {
+            return response()->noContent();
+        }
 
         return to_route('servicios')->with('status', 'Guardamos el servicio.');
     }
