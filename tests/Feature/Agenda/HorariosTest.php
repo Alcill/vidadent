@@ -5,6 +5,7 @@ use App\Models\Bloqueo;
 use App\Models\Cita;
 use App\Models\Paciente;
 use App\Models\User;
+use Illuminate\Support\Facades\DB;
 
 beforeEach(function () {
     $this->travelTo(enBolivia('2027-01-04 10:00'));
@@ -99,6 +100,38 @@ test('crea bloqueos por horas, por un día y por varios', function (array $datos
     [['tipo' => 'dia', 'fecha' => '2027-01-05'], '2027-01-05 00:00', '2027-01-06 00:00'],
     [['tipo' => 'dias', 'fecha' => '2027-01-05', 'ultima_fecha' => '2027-01-07'], '2027-01-05 00:00', '2027-01-08 00:00'],
 ]);
+
+test('el calendario recibe el primer y el último día', function (array $horas, array $esperado) {
+    [$inicio, $fin] = $horas;
+    $this->odontologo->bloqueos()->create(['inicio' => enBolivia($inicio), 'fin' => enBolivia($fin)]);
+
+    $this->get(route('bloqueos'))->assertInertia(fn ($pagina) => $pagina
+        ->where('bloqueos.0.primero', $esperado[0])->where('bloqueos.0.ultimo', $esperado[1])->where('bloqueos.0.horas', $esperado[2]));
+})->with([
+    'un día' => [['2030-03-15 00:00', '2030-03-16 00:00'], ['2030-03-15', '2030-03-15', null]],
+    'cruza de año' => [['2030-12-30 00:00', '2031-01-03 00:00'], ['2030-12-30', '2031-01-02', null]],
+    'unas horas' => [['2030-03-15 15:00', '2030-03-15 17:00'], ['2030-03-15', '2030-03-15', ['15:00', '17:00']]],
+    'hasta la medianoche' => [['2030-03-15 20:00', '2030-03-16 00:00'], ['2030-03-15', '2030-03-15', ['20:00', '00:00']]],
+]);
+
+test('las consultas de bloqueos no crecen', function () {
+    $contar = function (): int {
+        DB::flushQueryLog();
+        DB::enableQueryLog();
+        $this->get(route('bloqueos'))->assertOk();
+
+        return count(DB::getQueryLog());
+    };
+    $crear = fn (int $dia) => $this->odontologo->bloqueos()->create([
+        'inicio' => enBolivia('2030-03-01 00:00')->addDays($dia), 'fin' => enBolivia('2030-03-02 00:00')->addDays($dia),
+    ]);
+
+    $crear(0);
+    $contar();
+    $antes = $contar();
+    collect(range(1, 20))->each($crear);
+    expect($contar())->toBe($antes);
+});
 
 test('rechaza bloqueos inválidos', function (array $datos, string $campo) {
     $this->post(route('bloqueos.crear'), $datos)->assertSessionHasErrors($campo);

@@ -17,7 +17,16 @@ const horas = (page: Page) => page.locator('main section li a');
 test.beforeEach(reiniciarLimites);
 
 async function elegirDia(page: Page): Promise<string> {
-    await page.locator('a.dia').last().click();
+    // El sábado se llena antes
+    const enlaces = await page
+        .locator('a.dia')
+        .evaluateAll((dias) => dias.map((dia) => dia.getAttribute('href')!));
+    const ultimo = enlaces.findLast((enlace) => {
+        const dia = new URL(enlace, 'http://localhost').searchParams.get('dia');
+
+        return new Date(`${dia}T00:00:00Z`).getUTCDay() !== 6;
+    })!;
+    await page.locator(`a.dia[href="${ultimo}"]`).click();
     await expect(
         page.getByRole('link', { name: 'Continuar', exact: true }),
     ).toBeVisible();

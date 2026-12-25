@@ -61,14 +61,8 @@ for (const [ancho, alto] of [
         for (const [ruta, nombre] of [
             ['/agenda', 'Ir a una fecha'],
             ['/agenda/semana', 'Ir a una fecha'],
-            ['/bloqueos', 'Calendario, desde'],
-            ['/bloqueos', 'Calendario, hasta'],
         ]) {
             await page.goto(ruta);
-
-            if (ruta === '/bloqueos') {
-                await page.getByRole('button', { name: 'Varios días' }).click();
-            }
 
             const ancla = page.getByRole('button', { name: nombre });
             await ancla.click();
@@ -101,11 +95,10 @@ for (const [ancho, alto] of [
 
 test('si no entra abajo, abre hacia arriba', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 700 });
-    await page.goto('/bloqueos');
-    const ancla = page.getByRole('button', { name: 'Calendario, día' });
+    await page.goto('/agenda');
+    const ancla = boton(page);
     await ancla.evaluate((b) => {
-        const caja = b.closest<HTMLElement>('.marco')!;
-        caja.style.paddingTop = '300px';
+        b.closest<HTMLElement>('.escritorio')!.style.paddingTop = '400px';
         window.scrollTo(0, 0);
     });
     await ancla.click();
@@ -175,37 +168,4 @@ test('se usa entero con el teclado', async ({ page }) => {
     await page.keyboard.press('Enter');
     await expect(page).toHaveURL(/dia=2028-01-20/);
     await expect(boton(page)).toBeFocused();
-});
-
-test('en bloqueos se escribe o se elige, y no deja lo pasado', async ({
-    page,
-}) => {
-    await page.goto('/bloqueos');
-    const campo = page.getByLabel('Día', { exact: true });
-    await campo.fill('5/1/2028');
-    await campo.blur();
-    await expect(campo).toHaveValue('05/01/2028');
-
-    await page.getByRole('button', { name: 'Calendario, día' }).click();
-    await expect(abierto(page)).toHaveAccessibleName(
-        'miércoles 5 de enero de 2028',
-    );
-    await calendario(page)
-        .getByRole('button', { name: 'viernes 7 de enero de 2028' })
-        .click();
-    await expect(campo).toHaveValue('07/01/2028');
-
-    await page.getByRole('button', { name: 'Calendario, día' }).click();
-    await calendario(page).getByRole('button', { name: 'Hoy' }).click();
-    await page.getByRole('button', { name: 'Calendario, día' }).click();
-    await expect(
-        calendario(page).locator('td button:not(:disabled)').first(),
-    ).toHaveAccessibleName(/, hoy/);
-    await page.keyboard.press('Escape');
-
-    await campo.fill('mañana');
-    await page.getByRole('button', { name: 'Bloquear' }).click();
-    await expect(
-        page.getByText('Escribe la fecha así, 25/12/2026.'),
-    ).toBeVisible();
 });

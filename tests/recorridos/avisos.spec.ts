@@ -42,12 +42,14 @@ test('el administrador reenvía la lista y llega con sus WhatsApp', async ({
 }) => {
     await entrarComoAdministrador(page);
     await expect(page.getByText('av•••••@example.com')).toBeVisible();
-    await expect(page.getByText('Todavía no salió ninguna.')).toBeVisible();
+    await expect(page.getByText('Todavía no salió ninguna')).toBeVisible();
+    await expect(page.getByText('Ninguno todavía')).toBeVisible();
 
-    const boton = page.getByRole('button', { name: /Reenviar la lista/ });
-    await boton.click();
-    await expect(page.getByText(/^Enviada hoy a las/)).toBeVisible();
-    await expect(boton).toBeDisabled();
+    await page.getByRole('button', { name: /Reenviar la lista/ }).click();
+    const reenvio = page.getByRole('region', { name: 'Último reenvío' });
+    await expect(reenvio).toContainText('Enviada hoy');
+    await expect(reenvio).toContainText(/\d\d:\d\d/);
+    await expect(page.getByRole('button', { name: /Enviada/ })).toBeDisabled();
     await expect(page.getByText(/^Puedes repetir en/)).toBeVisible();
     await expect(page.locator('body')).not.toContainText('Paciente Lista');
 
@@ -88,19 +90,24 @@ test('el odontólogo cambia el correo y recibe la reserva', async ({
     await interruptor.click();
     await expect(interruptor).toBeChecked();
 
+    await page
+        .getByRole('button', { name: 'Cambiar, avisos por correo' })
+        .click();
     await page.getByLabel('Llegan a').fill(nuevo);
     await page
         .getByLabel('Contraseña actual', { exact: true })
-        .first()
         .fill('password');
-    await page.getByRole('button', { name: 'Cambiar correo' }).click();
-    await expect(page.getByText('Falta confirmar').first()).toBeVisible();
+    await page.getByRole('button', { name: 'Guardar' }).click();
+    await expect(page.getByText('Falta confirmar nuevo-')).toBeVisible();
 
     const texto = await textoDelCorreo(request, nuevo, 'Confirma el correo');
     await page.goto(
         texto.match(/http:\/\/localhost:8100\/mi-cuenta\/avisos[^\s)]+/)![0],
     );
-    await expect(page.getByLabel('Llegan a')).toHaveValue(nuevo);
+    await expect(
+        page.getByRole('listitem').filter({ hasText: 'Avisos por correo' }),
+    ).toContainText(nuevo);
+    await expect(page.getByText('Falta confirmar nuevo-')).toBeHidden();
 
     const paciente = await (await browser.newContext()).newPage();
     await paciente.goto('/reservar');

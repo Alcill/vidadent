@@ -8,6 +8,8 @@ test('desde el celular, portada, reserva y agenda', async ({
     page,
     request,
 }) => {
+    const letras = Array.from(String(Date.now()), (n) => 'abcdefghij'[+n]);
+    const nombre = `Paciente ${letras.join('')}`;
     const fallos: string[] = [];
     page.on('requestfailed', (pedido) => fallos.push(pedido.url()));
     page.on('request', (pedido) => {
@@ -24,15 +26,16 @@ test('desde el celular, portada, reserva y agenda', async ({
     await page.goto('/reservar');
     await page.locator('a.dia').last().click();
     await page.getByRole('link', { name: 'Continuar', exact: true }).click();
-    await llenarDatos(page, 'Paciente Celular', celularNuevo());
+    await llenarDatos(page, nombre, celularNuevo());
     await verLista(page);
 
     const aviso = await textoDelCorreo(
         request,
         'odontologo@example.com',
         'Nueva cita',
+        nombre,
     );
-    expect(aviso).toContain('Paciente Celular');
+    expect(aviso).toContain(nombre);
     const enlace = aviso.match(/http:\/\/[^\s)]+\/agenda\?[^\s)]+/)![0];
     expect(enlace).toContain(direccion);
 
@@ -41,7 +44,7 @@ test('desde el celular, portada, reserva y agenda', async ({
     await page.goto(enlace);
     await expect(
         page.getByRole('region', { name: 'Cita elegida' }),
-    ).toContainText('Paciente Celular');
+    ).toContainText(nombre);
 
     const perdida = await page.goto('/no-existe');
     expect(perdida?.status()).toBe(404);

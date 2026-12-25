@@ -67,3 +67,37 @@ export async function verLista(page: Page) {
         page.getByRole('heading', { name: 'Cita agendada' }),
     ).toBeVisible();
 }
+
+const MESES = [
+    'Enero',
+    'Febrero',
+    'Marzo',
+    'Abril',
+    'Mayo',
+    'Junio',
+    'Julio',
+    'Agosto',
+    'Septiembre',
+    'Octubre',
+    'Noviembre',
+    'Diciembre',
+];
+
+export async function elegirDia(page: Page, fecha: string) {
+    const [ano, mes, dia] = fecha.split('-').map(Number);
+    const nombre = `${MESES[mes - 1]} ${ano}`;
+    const titulo = page.getByRole('heading', { name: /^[A-Z][a-z]+ \d{4}$/ });
+
+    while ((await titulo.textContent()) !== nombre) {
+        await page.getByRole('button', { name: 'Mes siguiente' }).click();
+    }
+
+    await page
+        .getByRole('table')
+        .getByRole('button', {
+            name: new RegExp(
+                `^\\S+ ${dia} de ${nombre.toLowerCase().replace(' ', ' de ')}`,
+            ),
+        })
+        .click();
+}

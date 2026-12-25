@@ -46,6 +46,12 @@ async function abrir(
 const elegida = (page: Page) =>
     page.getByRole('region', { name: 'Cita elegida' });
 
+async function verLibres(page: Page, tamano: Tamano) {
+    if (tamano === 'celular') {
+        await page.getByRole('button', { name: 'Horas libres' }).click();
+    }
+}
+
 for (const tamano of nombresDeTamano) {
     test(`la cita de un paciente aparece sola, ${tamano}`, async ({
         browser,
@@ -70,7 +76,9 @@ for (const tamano of nombresDeTamano) {
         await verLista(paciente);
 
         await expect(
-            agenda.getByRole('listitem').getByText(nombre, { exact: true }),
+            agenda
+                .getByRole('list', { name: 'Citas del día' })
+                .getByText(nombre, { exact: true }),
         ).toBeVisible({ timeout: 40_000 });
     });
 
@@ -80,7 +88,11 @@ for (const tamano of nombresDeTamano) {
         const nombre = `Persona Nueva ${tamano}`;
         const numero = '00000000';
 
-        await page.getByRole('link', { name: 'Agendar a las 09:00' }).click();
+        await verLibres(page, tamano);
+        await page
+            .getByRole('link', { name: 'Agendar a las 09:00' })
+            .filter({ visible: true })
+            .click();
         await page.getByRole('combobox', { name: 'Paciente' }).fill(nombre);
         await page.getByRole('option', { name: 'Paciente nuevo' }).click();
         await expect(page.getByLabel('Nombre')).toHaveValue(nombre);
@@ -116,8 +128,11 @@ for (const tamano of nombresDeTamano) {
         await cita.getByRole('button', { name: 'Sí, cancelar' }).click();
         await expect(cita).toContainText('Cita cancelada.');
         await expect(cita.getByRole('link', { name: 'Mover' })).toBeHidden();
+        await verLibres(page, tamano);
         await expect(
-            page.getByRole('link', { name: 'Agendar a las 10:30' }),
+            page
+                .getByRole('link', { name: 'Agendar a las 10:30' })
+                .filter({ visible: true }),
         ).toBeVisible();
     });
 
@@ -144,9 +159,9 @@ for (const tamano of nombresDeTamano) {
 test('marcar al paciente de ahora y corregir', async ({ browser }) => {
     const page = await abrir(browser, 'computadora');
     const cita = elegida(page);
-    const fila = page.getByRole('listitem').getByRole('link', {
-        name: /Paciente Ahora/,
-    });
+    const fila = page
+        .getByRole('list', { name: 'Citas del día' })
+        .getByRole('link', { name: /Paciente Ahora/ });
 
     await expect(cita).toContainText('Paciente Ahora');
     await cita.getByRole('button', { name: 'Ya vino' }).click();
@@ -180,24 +195,30 @@ test('la semana lleva al día y a la cita', async ({ browser }) => {
     await expect(elegida(page)).toContainText('Paciente Dos');
 });
 
-test('al bajar en la semana nada se monta sobre el título', async ({
-    browser,
-}) => {
+test('al bajar en la semana los días quedan fijos', async ({ browser }) => {
     const page = await abrir(browser, 'computadora', '/agenda/semana');
-    await page.setViewportSize({ width: 1440, height: 600 });
+    await page.setViewportSize({ width: 1440, height: 560 });
+    const dias = page.locator('.grilla-dias');
+    const antes = (await dias.boundingBox())!;
+    await page
+        .locator('.grilla-baja')
+        .evaluate((caja) => caja.scrollTo(0, 9999));
     await page.evaluate(() => window.scrollTo(0, 9999));
 
-    const { titulo, cabecera, primera } = await page.evaluate(() => {
+    const medidas = await page.evaluate(() => {
         const caja = (selector: string) =>
             document.querySelector(selector)!.getBoundingClientRect();
 
         return {
-            titulo: caja('h1').bottom,
-            cabecera: caja('.cabecera').top,
-            primera: caja('.cuerpo').top,
+            bajo: document.querySelector('.grilla-baja')!.scrollTop,
+            dias: caja('.grilla-dias'),
+            citas: caja('.grilla-baja').top,
+            menu: caja('.marco-barra').bottom,
         };
     });
 
-    expect(cabecera).toBeGreaterThanOrEqual(titulo);
-    expect(primera).toBeGreaterThan(cabecera);
+    expect(medidas.bajo).toBeGreaterThan(0);
+    expect(medidas.dias.height).toBe(antes.height);
+    expect(medidas.dias.top).toBeGreaterThanOrEqual(medidas.menu);
+    expect(medidas.citas).toBeGreaterThanOrEqual(medidas.dias.bottom);
 });

@@ -38,7 +38,7 @@ test('reenvía a cualquier hora y lo cuenta en la página', function () {
     expect(Aviso::sole()->only(['tipo', 'estado', 'pedido_por']))
         ->toBe(['tipo' => TipoAviso::ListaReenviada, 'estado' => EstadoAviso::Enviado, 'pedido_por' => $this->admin->id]);
     $this->get(route('sistema'))->assertInertia(fn (Pagina $pagina) => $pagina
-        ->where('reenvio.estado', 'enviado')->where('reenvio.cuando', 'hoy a las 18:00')
+        ->where('reenvio.estado', 'enviado')->where('reenvio.dia', 'hoy')->where('reenvio.hora', '18:00')
         ->where('lista', null)->where('espera', 30));
 });
 
@@ -51,7 +51,7 @@ test('reenvía aunque la de la mañana ya salió', function () {
 
     Notification::assertSentOnDemandTimes(ListaDeHoy::class, 2);
     $this->get(route('sistema'))->assertInertia(fn (Pagina $pagina) => $pagina
-        ->where('lista.cuando', 'hoy a las 07:00')->where('reenvio.cuando', 'hoy a las 18:00'));
+        ->where('lista.dia', 'hoy')->where('lista.hora', '07:00')->where('reenvio.dia', 'hoy')->where('reenvio.hora', '18:00'));
 });
 
 test('reenviar a las 6:30 no quita la de las 7:00', function () {
@@ -114,7 +114,7 @@ test('el administrador no recibe datos de citas ni pacientes', function () {
     }
 
     $props = $this->get(route('sistema'))->inertiaProps();
-    expect(array_keys($props['reenvio']))->toBe(['id', 'estado', 'cuando', 'error', 'detenido']);
+    expect(array_keys($props['reenvio']))->toBe(['id', 'estado', 'dia', 'hora', 'error', 'detenido']);
 });
 
 test('los demás no pueden reenviar', function (string $rol) {

@@ -1,46 +1,54 @@
 import { expect, test } from '@playwright/test';
-import { ingresar, semanaQueViene } from './apoyo';
+import { elegirDia, ingresar, semanaQueViene } from './apoyo';
 
 test('el odontólogo configura su agenda', async ({ page }) => {
     await ingresar(page, 'odontologo@example.com', 'password');
     await expect(page.getByRole('heading', { name: /^Hoy, / })).toBeVisible();
 
     await page.getByRole('link', { name: 'Ajustes' }).click();
-    const sabado = page.getByRole('group', { name: 'Sábado, tramo 1' });
-    await expect(sabado.getByLabel('Hasta')).toHaveValue('12:00');
-    await sabado.getByLabel('Hasta').selectOption('13:00');
+    const cierre = page.getByRole('slider', { name: 'Sábado, cierra' });
+    await expect(cierre).toHaveAttribute('aria-valuetext', '12:00');
+    await page.getByRole('button', { name: /^Sábado, 08:00/ }).click();
+    await page
+        .getByRole('dialog', { name: 'Sábado' })
+        .getByLabel('Hasta')
+        .selectOption('13:00');
+    await page.getByRole('button', { name: 'Listo' }).click();
     await page.getByRole('button', { name: 'Guardar' }).click();
     await expect(page.getByText('Horario guardado.')).toBeVisible();
     await page.reload();
-    await expect(sabado.getByLabel('Hasta')).toHaveValue('13:00');
+    await expect(cierre).toHaveAttribute('aria-valuetext', '13:00');
 
     await page.getByRole('link', { name: 'Bloqueos' }).click();
-    await page.getByRole('button', { name: 'Un día' }).click();
-    await page.getByLabel('Día', { exact: true }).fill(semanaQueViene(1));
+    await elegirDia(page, semanaQueViene(1));
     await page.getByLabel('Motivo, opcional').fill('Feriado');
-    await page.getByRole('button', { name: 'Bloquear' }).click();
+    await page.getByRole('button', { name: 'Bloquear el día' }).click();
     const aviso = page.getByRole('dialog');
+    const lista = page.getByRole('list', { name: 'Bloqueados' });
     await expect(aviso).toContainText('Choca con una cita');
     await expect(aviso).toContainText('Paciente Uno');
     await aviso.getByRole('button', { name: 'Volver' }).click();
     await expect(aviso).toBeHidden();
-    await expect(
-        page.getByRole('list', { name: 'Bloqueos próximos' }),
-    ).toBeHidden();
+    await expect(lista).toBeHidden();
 
-    await page.getByRole('button', { name: 'Bloquear' }).click();
+    await page.getByRole('button', { name: 'Bloquear el día' }).click();
     await aviso.getByRole('button', { name: 'Guardar igual' }).click();
     await expect(aviso).toBeHidden();
-    await expect(
-        page
-            .getByRole('list', { name: 'Bloqueos próximos' })
-            .getByText('Feriado'),
-    ).toBeVisible();
+    await expect(lista.getByText('Feriado')).toBeVisible();
 
     await page.getByRole('link', { name: 'Servicios' }).click();
+    const tiempo = page.getByRole('group', { name: 'Tiempo, Limpieza' });
+    await tiempo.getByRole('button', { name: /^Más tiempo/ }).click();
+    await expect(
+        tiempo.getByText('1 h', { exact: true }).first(),
+    ).toBeVisible();
     await page.getByRole('button', { name: 'Editar Limpieza' }).click();
-    await page.getByLabel('Duración').selectOption('60');
     await page.getByLabel('Precio en Bs, opcional').fill('150,50');
     await page.getByRole('button', { name: 'Guardar' }).click();
-    await expect(page.getByText('1 h, Bs 150,50')).toBeVisible();
+    await expect(page.getByText('Bs 150,50')).toBeVisible();
+    await page.reload();
+    await expect(
+        tiempo.getByText('1 h', { exact: true }).first(),
+    ).toBeVisible();
+    await expect(page.getByText('Bs 150,50')).toBeVisible();
 });

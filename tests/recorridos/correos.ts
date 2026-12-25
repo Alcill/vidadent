@@ -7,8 +7,11 @@ export async function textoDelCorreo(
     request: APIRequestContext,
     email: string,
     asunto: string,
+    contenido = '',
 ): Promise<string> {
-    const consulta = encodeURIComponent(`to:"${email}" subject:"${asunto}"`);
+    const consulta = encodeURIComponent(
+        `to:"${email}" subject:"${asunto}" ${contenido && `"${contenido}"`}`,
+    );
     let id = '';
 
     await expect

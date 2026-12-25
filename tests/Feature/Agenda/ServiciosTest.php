@@ -56,6 +56,22 @@ test('cambiar la duración no toca las citas reservadas', function () {
     expect($cita->fresh()->fin->equalTo($cita->fin))->toBeTrue();
 });
 
+test('la duración se guarda sola, sin recargar la pantalla', function () {
+    $servicio = Servicio::factory()->create(['nombre' => 'Curación', 'precio' => '80.00', 'duracion_minutos' => 30]);
+    $otro = Servicio::factory()->create(['nombre' => 'Limpieza']);
+    $datos = ['nombre' => 'Curación', 'precio' => '80.00', 'duracion_minutos' => 60];
+
+    $this->putJson(route('servicios.guardar', $servicio), $datos)->assertNoContent();
+    expect($servicio->fresh())->duracion_minutos->toBe(60)->precio->toBe('80.00');
+
+    foreach ([0, 45, 270] as $minutos) {
+        $this->putJson(route('servicios.guardar', $servicio), [...$datos, 'duracion_minutos' => $minutos])
+            ->assertUnprocessable()->assertJsonValidationErrors('duracion_minutos');
+    }
+    $this->putJson(route('servicios.guardar', $otro), $datos)->assertUnprocessable()->assertJsonValidationErrors('nombre');
+    expect($servicio->fresh()->duracion_minutos)->toBe(60);
+});
+
 test('un servicio no se borra', function () {
     $this->delete('/servicios/'.Servicio::factory()->create()->id)->assertMethodNotAllowed();
 });
