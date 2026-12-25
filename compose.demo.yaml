@@ -1,0 +1,19 @@
+x-demo: &demo
+    APP_URL: http://${DEMO_IP:?usa ./demo.sh prender}:${PUERTO_WEB:-8000}
+    APP_DEBUG: 'false'
+    GOOGLE_CLIENT_ID: ''
+    CIFRAR_HISTORIAL: 'false'
+
+services:
+    app:
+        environment: *demo
+
+    cola:
+        environment: *demo
+
+    tareas:
+        environment: *demo
+
+    web:
+        ports: !override
+            - '${DEMO_IP}:${PUERTO_WEB:-8000}:80'
