@@ -86,6 +86,10 @@ class User extends Authenticatable implements MustVerifyEmail
             'correo_pendiente' => null,
             'remember_token' => Str::random(60),
         ])->save();
+
+        if ($this->rol === Rol::Odontologo) {
+            $this->odontologo?->forceFill(['correo_avisos_pendiente' => null])->save();
+        }
     }
 
     /** @return Attribute<string, string> */

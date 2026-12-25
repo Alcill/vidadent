@@ -14,6 +14,7 @@ use App\Models\Cita;
 use App\Models\Odontologo;
 use App\Services\AsistenteDeReserva;
 use App\Services\AvisosDeCita;
+use App\Services\AvisosDelOdontologo;
 use App\Services\Consultorio;
 use App\Support\Eleccion;
 use App\Support\MensajeDeWhatsapp;
@@ -35,12 +36,12 @@ class ReservarController extends Controller
             redirect()->setIntendedUrl(route('reservar', $eleccion->parametros()));
         }
 
-        Inertia::encryptHistory();
+        Inertia::encryptHistory(config()->boolean('vidadent.cifrar_historial'));
 
         return Inertia::render('reservar', $pagina);
     }
 
-    public function confirmar(DatosRequest $request, Consultorio $consultorio, AvisosDeCita $avisos): RedirectResponse
+    public function confirmar(DatosRequest $request, Consultorio $consultorio, AvisosDeCita $avisos, AvisosDelOdontologo $alOdontologo): RedirectResponse
     {
         $eleccion = $request->eleccion();
         $odontologo = $consultorio->odontologo();
@@ -65,6 +66,7 @@ class ReservarController extends Controller
             return to_route('reservar', $eleccion->parametros('hora'))->with('error', $e->getMessage());
         }
 
+        $alOdontologo->reservada($cita);
         $avisos->confirmada($cita);
         $this->enCurso->terminar($cita);
 
@@ -79,7 +81,7 @@ class ReservarController extends Controller
             return to_route('reservar');
         }
 
-        Inertia::encryptHistory();
+        Inertia::encryptHistory(config()->boolean('vidadent.cifrar_historial'));
 
         return Inertia::render('reserva-lista', [
             'cita' => CitaResource::desde($cita),

@@ -1,10 +1,13 @@
 <x-mail::message>
-# {{ $subject }}
+# {{ $titulo }}
 
 @foreach ($antes as $linea)
 {{ $linea }}
 
 @endforeach
+@isset($paciente)
+<div class="persona">{{ $paciente }}</div>
+@endisset
 <div class="servicio">{{ $servicio }}</div>
 
 <table class="cuando" cellpadding="0" cellspacing="0" role="presentation"><tr>

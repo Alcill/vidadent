@@ -3,6 +3,7 @@
 namespace App\Support;
 
 use App\Models\Cita;
+use Illuminate\Support\Str;
 
 class MensajeDeWhatsapp
 {
@@ -19,6 +20,13 @@ class MensajeDeWhatsapp
     public static function cancelada(Cita $cita): string
     {
         return self::enlace($cita, 'cancelamos tu cita del '.self::cuando($cita).'. Escríbenos si quieres otra hora.');
+    }
+
+    public static function recordatorio(Cita $cita): string
+    {
+        $nombre = Str::before(trim($cita->paciente->nombre), ' ');
+
+        return self::hacia($cita, "Hola, {$nombre}. Te recordamos tu cita de hoy a las ".Fecha::hora($cita->inicio).' en el consultorio '.config()->string('app.name').'.');
     }
 
     /**

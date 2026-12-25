@@ -33,6 +33,29 @@ services:
         depends_on:
             - app
 
+    cola:
+        image: vidadent-app:desarrollo
+        pull_policy: never
+        restart: 'no'
+        init: true
+        stop_grace_period: 30s
+        command: ['php', 'artisan', 'queue:work', '--sleep=1', '--timeout=60']
+        volumes:
+            - .:/var/www/html
+        depends_on:
+            - app
+
+    tareas:
+        image: vidadent-app:desarrollo
+        pull_policy: never
+        restart: 'no'
+        init: true
+        command: ['php', 'artisan', 'schedule:work']
+        volumes:
+            - .:/var/www/html
+        depends_on:
+            - app
+
     db:
         image: postgres:17.12-alpine
         restart: 'no'

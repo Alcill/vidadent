@@ -6,6 +6,7 @@ use App\Models\Cita;
 use App\Notifications\CitaCancelada;
 use App\Notifications\CitaConfirmada;
 use App\Notifications\CitaMovida;
+use App\Support\DestinoDeCorreo;
 use Carbon\CarbonImmutable;
 use Illuminate\Notifications\Notification;
 use Illuminate\Support\Facades\Notification as Envio;
@@ -38,7 +39,7 @@ class AvisosDeCita
     {
         $correo = $cita->paciente->correoComprobado();
 
-        if ($correo === null) {
+        if ($correo === null || ! DestinoDeCorreo::sale($correo)) {
             return false;
         }
 

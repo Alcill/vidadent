@@ -12,6 +12,8 @@ enum TipoEvento: string
     case ContrasenaRestablecida = 'contrasena_restablecida';
     case CambioCorreoPedido = 'cambio_correo_pedido';
     case CambioCorreoConfirmado = 'cambio_correo_confirmado';
+    case CorreoAvisosPedido = 'correo_avisos_pedido';
+    case CorreoAvisosConfirmado = 'correo_avisos_confirmado';
     case DobleFactorActivado = 'doble_factor_activado';
     case DobleFactorDesactivado = 'doble_factor_desactivado';
     case GoogleUnido = 'google_unido';

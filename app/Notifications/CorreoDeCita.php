@@ -23,11 +23,13 @@ abstract class CorreoDeCita extends Notification
      * @param  list<string>  $lineas
      * @param  list<string>  $despues
      */
-    protected function correo(string $titulo, string $accion, string $enlace, array $antes = [], array $lineas = [], array $despues = []): MailMessage
+    protected function correo(string $titulo, string $accion, string $enlace, array $antes = [], array $lineas = [], array $despues = [], ?string $asunto = null, ?string $paciente = null): MailMessage
     {
         $inicio = Fecha::local($this->cita->inicio)->settings(['locale' => 'es']);
 
-        return (new MailMessage)->subject($titulo)->action($accion, $enlace)->markdown('correos.cita', [
+        return (new MailMessage)->subject($asunto ?? $titulo)->action($accion, $enlace)->markdown('correos.cita', [
+            'titulo' => $titulo,
+            'paciente' => $paciente,
             'antes' => $antes,
             'lineas' => $lineas,
             'despues' => $despues,

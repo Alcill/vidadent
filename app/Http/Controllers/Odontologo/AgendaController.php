@@ -14,7 +14,7 @@ class AgendaController extends Controller
 {
     public function __construct(private Agenda $agenda)
     {
-        Inertia::encryptHistory();
+        Inertia::encryptHistory(config()->boolean('vidadent.cifrar_historial'));
     }
 
     public function dia(AgendaRequest $request): Response

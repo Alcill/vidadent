@@ -9,6 +9,7 @@ use App\Http\Resources\CitaResource;
 use App\Models\Cita;
 use App\Models\User;
 use App\Services\AvisosDeCita;
+use App\Services\AvisosDelOdontologo;
 use App\Services\Consultorio;
 use Illuminate\Container\Attributes\CurrentUser;
 use Illuminate\Database\Eloquent\Builder;
@@ -37,15 +38,18 @@ class MisCitasController extends Controller
         ]);
     }
 
-    public function cancelar(int $cita, #[CurrentUser] User $user, CancelarCita $cancelar, AvisosDeCita $avisos): RedirectResponse
+    public function cancelar(int $cita, #[CurrentUser] User $user, CancelarCita $cancelar, AvisosDeCita $avisos, AvisosDelOdontologo $alOdontologo): RedirectResponse
     {
         $cita = $this->citas($user)->findOrFail($cita);
 
         try {
-            $avisos->cancelada($cancelar->handle($cita, $user));
+            $cita = $cancelar->handle($cita, $user);
         } catch (CancelacionRechazada $e) {
             return to_route('mis-citas')->with('error', $e->getMessage());
         }
+
+        $alOdontologo->cancelada($cita);
+        $avisos->cancelada($cita);
 
         return to_route('mis-citas')->with('status', 'Cita cancelada.');
     }

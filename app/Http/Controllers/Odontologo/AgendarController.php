@@ -16,7 +16,7 @@ class AgendarController extends Controller
 {
     public function __construct(private AsistenteDeReserva $asistente)
     {
-        Inertia::encryptHistory();
+        Inertia::encryptHistory(config()->boolean('vidadent.cifrar_historial'));
     }
 
     public function anotar(EleccionRequest $request, #[CurrentUser] User $user): Response

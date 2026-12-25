@@ -16,6 +16,8 @@ class MiCuentaController extends Controller
 {
     public function edit(#[CurrentUser] User $user): Response
     {
+        $odontologo = $user->odontologo;
+
         return Inertia::render('mi-cuenta', [
             'cuenta' => [
                 'nombre' => $user->name,
@@ -23,6 +25,11 @@ class MiCuentaController extends Controller
                 'correoPendiente' => $user->correo_pendiente,
                 'telefono' => $user->titular?->telefono,
                 'aceptaMensajes' => $user->titular?->acepta_mensajes_en !== null,
+            ],
+            'avisos' => $odontologo === null ? null : [
+                'correo' => $odontologo->correoDeAvisos(),
+                'pendiente' => $odontologo->correo_avisos_pendiente,
+                'reservas' => $odontologo->avisar_reservas,
             ],
             'tieneClave' => $user->tieneClave(),
             'dobleFactor' => $user->hasEnabledTwoFactorAuthentication(),

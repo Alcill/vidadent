@@ -27,6 +27,21 @@ return [
 
     'dias_eventos_seguridad' => 180,
 
+    'dias_avisos' => 180,
+
+    // Lista de la mañana
+    'lista_desde' => '07:00',
+
+    'lista_hasta' => '12:00',
+
+    'segundos_entre_reenvios' => 30,
+
+    // Mailpit, no sale a internet
+    'correo_de_prueba' => 'correo',
+
+    // Sin https el navegador no puede
+    'cifrar_historial' => (bool) env('CIFRAR_HISTORIAL', true),
+
     // Logo, fuera de Git
     'marca' => base_path((string) env('MARCA_CARPETA', 'storage/app/marca')),
 

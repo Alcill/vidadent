@@ -12,6 +12,7 @@ use App\Http\Controllers\MarcaController;
 use App\Http\Controllers\MisCitasController;
 use App\Http\Controllers\Odontologo\AgendaController;
 use App\Http\Controllers\Odontologo\AgendarController;
+use App\Http\Controllers\Odontologo\AvisosController;
 use App\Http\Controllers\Odontologo\BloqueoController;
 use App\Http\Controllers\Odontologo\CitaController;
 use App\Http\Controllers\Odontologo\HorarioController;
@@ -20,6 +21,7 @@ use App\Http\Controllers\Odontologo\ServicioController;
 use App\Http\Controllers\PortadaController;
 use App\Http\Controllers\Reserva\CitaPorEnlaceController;
 use App\Http\Controllers\Reserva\ReservarController;
+use App\Http\Controllers\SistemaController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', PortadaController::class)->name('portada');
@@ -93,6 +95,13 @@ Route::middleware('auth')->group(function () {
                 Route::post('bloqueos', [BloqueoController::class, 'store'])->name('bloqueos.crear');
                 Route::delete('bloqueos/{bloqueo}', [BloqueoController::class, 'destroy'])->name('bloqueos.quitar');
 
+                Route::middleware('throttle:10,1')->group(function () {
+                    Route::patch('mi-cuenta/avisos', [AvisosController::class, 'reservas'])->name('mi-cuenta.avisos.reservas');
+                    Route::put('mi-cuenta/avisos/correo', [AvisosController::class, 'pedir'])->name('mi-cuenta.avisos.correo');
+                    Route::get('mi-cuenta/avisos/correo/{codigo}', [AvisosController::class, 'confirmar'])->name('mi-cuenta.avisos.confirmar');
+                });
+                Route::delete('mi-cuenta/avisos/correo', [AvisosController::class, 'cancelar'])->name('mi-cuenta.avisos.cancelar');
+
                 Route::get('servicios', [ServicioController::class, 'index'])->name('servicios');
                 Route::post('servicios', [ServicioController::class, 'store'])->name('servicios.crear');
                 Route::put('servicios/{servicio}', [ServicioController::class, 'update'])->name('servicios.guardar');
@@ -100,7 +109,12 @@ Route::middleware('auth')->group(function () {
                 Route::post('servicios/{servicio}/desactivar', [ServicioController::class, 'desactivar'])->name('servicios.desactivar');
             });
 
-            Route::inertia('sistema', 'sistema')->middleware('rol:administrador')->name('sistema');
+            Route::middleware(['rol:administrador', 'cache.headers:no_store'])->group(function () {
+                Route::get('sistema', [SistemaController::class, 'show'])->name('sistema');
+                Route::post('sistema/lista', [SistemaController::class, 'reenviar'])
+                    ->middleware('throttle:20,1')
+                    ->name('sistema.reenviar');
+            });
 
             Route::get('mi-cuenta', [MiCuentaController::class, 'edit'])->name('mi-cuenta');
             Route::patch('mi-cuenta', [MiCuentaController::class, 'update'])
